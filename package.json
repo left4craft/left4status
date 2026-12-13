@@ -1,42 +1,30 @@
 {
-	"name": "left4status",
-	"version": "2.0.0",
-	"private": true,
-	"description": "A serverless status page",
-	"scripts": {
-		"dev": "svelte-kit dev",
-		"build": "svelte-kit build",
-		"package": "svelte-kit package",
-		"preview": "svelte-kit preview",
-		"prepare": "svelte-kit sync",
-		"functions": "wrangler pages dev static",
-		"lint": "eslint ."
-	},
-	"devDependencies": {
-		"@sveltejs/kit": "1.0.0-next.350",
-		"eslint": "^8.16.0",
-		"eslint-plugin-svelte3": "^4.0.0",
-		"svelte": "^3.44.0"
-	},
-	"type": "module",
-	"dependencies": {
-		"@sveltejs/adapter-static": "1.0.0-next.34",
-		"autoprefixer": "^10.4.7",
-		"chart.js": "^3.8.0",
-		"chartjs-adapter-date-fns": "^2.0.0",
-		"date-fns": "^2.28.0",
-		"postcss": "^8.4.14",
-		"svelte-preprocess": "^4.10.7",
-		"tailwindcss": "^3.1.2"
-	},
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/left4craft/left4status.git"
-	},
-	"author": "left4craft",
-	"license": "MIT",
-	"bugs": {
-		"url": "https://github.com/left4craft/left4status/issues"
-	},
-	"homepage": "https://github.com/left4craft/left4status#readme"
+  "name": "left4status",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "dev": "pnpm --dir apps/web dev",
+    "build": "pnpm --dir apps/web build",
+    "bundle": "node scripts/bundle.mjs",
+    "check": "tsc --noEmit && pnpm --dir apps/web check",
+    "test": "vitest run tests/unit",
+    "e2e": "playwright test",
+    "admin": "tsx apps/backend/src/admin.ts",
+    "format": "prettier --write apps packages tests scripts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/aws-lambda": "^8.10.165",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.2",
+    "prettier-plugin-svelte": "^4.2.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
 }

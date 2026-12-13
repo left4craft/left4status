@@ -1,0 +1,168 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: One-time GitHub Actions access and deployment storage for left4status-v3
+Parameters:
+  Repository:
+    Type: String
+    Default: left4craft/left4status
+    AllowedPattern: '[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+'
+  CreateProvider:
+    Type: String
+    AllowedValues: ['true','false']
+    Default: 'false'
+Conditions:
+  NewProvider: !Equals [!Ref CreateProvider, 'true']
+Resources:
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Condition: NewProvider
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+  Artifacts:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      LifecycleConfiguration:
+        Rules:
+          - Id: Incomplete
+            Status: Enabled
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 2}
+  ServerLogWriter:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: CloudWatch agent on the Wings host, separate from game and deployment roles
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: logs:DescribeLogStreams
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/left4status-v3/servers:*'
+          - Effect: Allow
+            Action: [logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/left4status-v3/servers:log-stream:*'
+  RuntimeBoundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents]
+            Resource: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/left4status-v3-*'
+          - Effect: Allow
+            Action: [dynamodb:Query, dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:GetRecords, dynamodb:GetShardIterator, dynamodb:DescribeStream, dynamodb:ListStreams]
+            Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/left4status-v3-*'
+          - Effect: Allow
+            Action: ssm:GetParameter
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/left4status-v3/*'
+          - Effect: Allow
+            Action: lambda:InvokeFunction
+            Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:left4status-v3-Monitor-*'
+  Deploy:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !If [NewProvider, !Ref GitHub, !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com']
+            Condition:
+              StringEquals:
+                'token.actions.githubusercontent.com:aud': sts.amazonaws.com
+                'token.actions.githubusercontent.com:sub': !Sub 'repo:${Repository}:ref:refs/heads/main'
+      Policies:
+        - PolicyName: DeployStatus
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetBucketLocation, s3:ListBucket, s3:GetObject, s3:PutObject, s3:AbortMultipartUpload]
+                Resource: [!GetAtt Artifacts.Arn, !Sub '${Artifacts.Arn}/*']
+              - Effect: Allow
+                Action: [cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet, cloudformation:DeleteChangeSet, cloudformation:DescribeStacks, cloudformation:GetTemplate, cloudformation:GetTemplateSummary, cloudformation:DescribeStackEvents, cloudformation:ListStackResources]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/left4status-v3/*'
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31'
+              - Effect: Allow
+                Action: iam:CreateRole
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/left4status-v3-*'
+                Condition:
+                  StringEquals:
+                    iam:PermissionsBoundary: !Ref RuntimeBoundary
+              - Effect: Allow
+                Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:AttachRolePolicy, iam:DetachRolePolicy, iam:DeleteRole, iam:PassRole, iam:TagRole, iam:UntagRole]
+                Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/left4status-v3-*'
+              - Effect: Allow
+                Action: 'lambda:*'
+                Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:left4status-v3-*'
+              - Effect: Allow
+                Action: [lambda:CreateEventSourceMapping, lambda:UpdateEventSourceMapping, lambda:DeleteEventSourceMapping]
+                Resource: '*'
+                Condition:
+                  ArnLike:
+                    lambda:FunctionArn: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:left4status-v3-*'
+              - Effect: Allow
+                Action: [lambda:GetEventSourceMapping, lambda:ListEventSourceMappings, lambda:ListTags, logs:DescribeLogGroups, cloudformation:ValidateTemplate]
+                Resource: '*'
+              - Effect: Allow
+                Action: [lambda:TagResource, lambda:UntagResource]
+                Resource: !Sub 'arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:event-source-mapping:*'
+              - Effect: Allow
+                Action: [logs:CreateLogGroup, logs:DeleteLogGroup, logs:PutRetentionPolicy, logs:DeleteRetentionPolicy, logs:ListTagsForResource, logs:TagResource, logs:UntagResource]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/left4status-v3-*'
+                  - !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/left4status-v3/servers*'
+              - Effect: Allow
+                Action: [cloudwatch:GetDashboard, cloudwatch:PutDashboard, cloudwatch:DeleteDashboards]
+                Resource: !Sub 'arn:${AWS::Partition}:cloudwatch::${AWS::AccountId}:dashboard/left4status-v3'
+              - Effect: Allow
+                Action: [cloudwatch:DescribeAlarms, cloudwatch:PutMetricAlarm, cloudwatch:DeleteAlarms, cloudwatch:ListTagsForResource, cloudwatch:TagResource, cloudwatch:UntagResource]
+                Resource: !Sub 'arn:${AWS::Partition}:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:left4status-v3-*'
+              - Effect: Allow
+                Action: [dynamodb:CreateTable, dynamodb:DescribeTable, dynamodb:UpdateTable, dynamodb:DescribeTimeToLive, dynamodb:UpdateTimeToLive, dynamodb:ListTagsOfResource, dynamodb:TagResource, dynamodb:UntagResource, dynamodb:DescribeContinuousBackups]
+                Resource: !Sub 'arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/left4status-v3-*'
+              - Effect: Allow
+                Action: [scheduler:CreateSchedule, scheduler:GetSchedule, scheduler:UpdateSchedule, scheduler:DeleteSchedule]
+                Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/left4status-v3-monitor'
+  AmplifyDeployPolicy:
+    Type: AWS::IAM::Policy
+    Metadata:
+      # The bundled cfn-lint IAM catalog predates the amplifygen3 service prefix.
+      # Check these actions against the AWS Amplify Gen 3 service authorization reference.
+      cfn-lint:
+        config:
+          ignore_checks: [W3037]
+    Properties:
+      Roles: [!Ref Deploy]
+      PolicyName: AmplifyDeploy
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+              - Effect: Allow
+                Action: [amplifygen3:GetApp, amplifygen3:GetEnvironment, amplifygen3:GetDeployment, amplifygen3:ListEnvironments, amplifygen3:ListDeploymentsForEnvironment, amplifygen3:ListDeploymentsForApp, amplifygen3:CreateDeployment, amplifygen3:ListAliases, amplifygen3:GetAlias, amplifygen3:ListDomainAssociationsForApp, amplifygen3:GetDomainAssociation]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/left4status'
+                  - !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/left4status/*'
+              - Effect: Allow
+                Action: [amplifygen3:CreateSourceUpload, amplifygen3:GetSourceUpload, amplifygen3:DeleteSourceUpload]
+                Resource: '*'
+Outputs:
+  ServerLogWriterArn:
+    Value: !Ref ServerLogWriter
+  DeployRole:
+    Value: !GetAtt Deploy.Arn
+  ArtifactBucket:
+    Value: !Ref Artifacts
+  RuntimeBoundary:
+    Value: !Ref RuntimeBoundary

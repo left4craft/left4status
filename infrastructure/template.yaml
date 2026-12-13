@@ -1,0 +1,246 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Left4Status monitoring and read API
+Parameters:
+  RuntimeBoundary:
+    Type: String
+  EnableAlerts:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+  StatusUrl:
+    Type: String
+    Default: https://status.left4craft.org/
+Globals:
+  Function:
+    PermissionsBoundary: !Ref RuntimeBoundary
+    Runtime: nodejs24.x
+    Architectures: [arm64]
+    Handler: index.handler
+    Timeout: 12
+    MemorySize: 256
+    Environment:
+      Variables:
+        TABLE: !Ref State
+        METRICS: !Ref Metrics
+        INCIDENTS: !Ref Incidents
+        PARAM_PREFIX: !Sub '/${AWS::StackName}'
+Resources:
+  State:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      ProvisionedThroughput: {ReadCapacityUnits: 8, WriteCapacityUnits: 12}
+  Metrics:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      ProvisionedThroughput: {ReadCapacityUnits: 14, WriteCapacityUnits: 10}
+      TimeToLiveSpecification: {AttributeName: expires, Enabled: true}
+  Incidents:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      ProvisionedThroughput: {ReadCapacityUnits: 3, WriteCapacityUnits: 3}
+      StreamSpecification: {StreamViewType: NEW_IMAGE}
+  Ingest:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/ingest/
+      FunctionUrlConfig:
+        AuthType: NONE
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt State.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: [beat]
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/plugins/*'
+  Api:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/api/
+      FunctionUrlConfig:
+        AuthType: NONE
+      Timeout: 30
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:GetItem
+              Resource: !GetAtt State.Arn
+              Condition:
+                ForAllValues:StringEquals:
+                  dynamodb:LeadingKeys: [public]
+            - Effect: Allow
+              Action: dynamodb:Query
+              Resource: [!GetAtt Metrics.Arn, !GetAtt Incidents.Arn]
+  Monitor:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/monitor/
+      Timeout: 40
+      Events:
+        Poll:
+          Type: ScheduleV2
+          Properties:
+            Name: left4status-v3-monitor
+            PermissionsBoundary: !Ref RuntimeBoundary
+            ScheduleExpression: rate(1 minute)
+            FlexibleTimeWindow: {Mode: 'OFF'}
+            RetryPolicy: {MaximumRetryAttempts: 1, MaximumEventAgeInSeconds: 60}
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem]
+              Resource: [!GetAtt State.Arn, !GetAtt Incidents.Arn, !GetAtt Metrics.Arn]
+  Notify:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/notify/
+      Environment:
+        Variables:
+          ALERTS: !Ref EnableAlerts
+          STATUS_URL: !Ref StatusUrl
+      Events:
+        Changes:
+          Type: DynamoDB
+          Properties:
+            Stream: !GetAtt Incidents.StreamArn
+            StartingPosition: LATEST
+            BatchSize: 1
+            MaximumRetryAttempts: 12
+            MaximumRecordAgeInSeconds: 900
+            FilterCriteria:
+              Filters:
+                - Pattern: '{"eventName":["INSERT"],"dynamodb":{"Keys":{"pk":{"S":["events"]}}}}'
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt Incidents.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/discord'
+  IngestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Ingest}'
+      RetentionInDays: 14
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Api}'
+      RetentionInDays: 14
+  MonitorLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Monitor}'
+      RetentionInDays: 14
+  NotifyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${Notify}'
+      RetentionInDays: 14
+  ServerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/${AWS::StackName}/servers'
+      RetentionInDays: 3
+  MonitorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-monitor'
+      AlarmDescription: No successful monitor invocation for three consecutive minutes
+      EvaluationPeriods: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
+      Metrics:
+        - Id: success
+          Expression: invocations - errors
+          Label: Successful monitor runs
+        - Id: invocations
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Invocations
+              Dimensions: [{Name: FunctionName, Value: !Ref Monitor}]
+            Stat: Sum
+            Period: 60
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions: [{Name: FunctionName, Value: !Ref Monitor}]
+            Stat: Sum
+            Period: 60
+  Dashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref AWS::StackName
+      DashboardBody: !Sub |
+        {"start":"-PT6H","periodOverride":"inherit","widgets":[
+          {"type":"metric","x":0,"y":0,"width":12,"height":6,"properties":{
+            "title":"Players by server (proxy is network total)","region":"${AWS::Region}","period":60,"stat":"Average",
+            "metrics":[["Left4Status","Players","Server","proxy"],[".",".",".","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
+          {"type":"metric","x":12,"y":0,"width":12,"height":6,"properties":{
+            "title":"JVM heap used (%)","region":"${AWS::Region}","period":60,"stat":"Maximum",
+            "metrics":[["Left4Status","HeapUsed","Server","proxy"],[".",".",".","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
+          {"type":"metric","x":0,"y":6,"width":12,"height":6,"properties":{
+            "title":"Paper ticks per second","region":"${AWS::Region}","period":60,"stat":"Minimum",
+            "metrics":[["Left4Status","TPS","Server","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
+          {"type":"metric","x":12,"y":6,"width":12,"height":6,"properties":{
+            "title":"Paper milliseconds per tick","region":"${AWS::Region}","period":60,"stat":"Maximum",
+            "metrics":[["Left4Status","MSPT","Server","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{
+            "title":"Plugin readiness (1 ready, 0 unready, gap if silent)","region":"${AWS::Region}","period":60,"stat":"Minimum",
+            "metrics":[["Left4Status","Ready","Server","proxy"],[".",".",".","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{
+            "title":"Monitor runs and errors","region":"${AWS::Region}","period":60,"stat":"Sum",
+            "metrics":[["AWS/Lambda","Invocations","FunctionName","${Monitor}"],[".","Errors",".","."]]}}
+        ]}
+Outputs:
+  DashboardName:
+    Value: !Ref Dashboard
+  ServerLogGroup:
+    Value: !Ref ServerLogs
+  IngestLogGroup:
+    Value: !Ref IngestLogs
+  ApiUrl:
+    Value: !GetAtt ApiUrl.FunctionUrl
+  HeartbeatEndpoint:
+    Value: !Sub '${IngestUrl.FunctionUrl}v1/heartbeat'
+  IncidentTable:
+    Value: !Ref Incidents
+  MonitorName:
+    Value: !Ref Monitor
+  NotifyName:
+    Value: !Ref Notify

@@ -1,0 +1,112 @@
+name: Left4Status
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+env:
+  AWS_REGION: us-west-2
+  SAM_CLI_TELEMETRY: '0'
+
+jobs:
+  plugins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile, test and verify plugin descriptors
+        working-directory: plugins
+        run: |
+          ./gradlew --no-daemon build
+          unzip -p paper/build/libs/Left4Status-Paper.jar plugin.yml
+          unzip -p velocity/build/libs/Left4Status-Velocity.jar velocity-plugin.json
+          mkdir -p build/release
+          cp paper/build/libs/Left4Status-Paper.jar velocity/build/libs/Left4Status-Velocity.jar build/release/
+          cd build/release
+          sha256sum *.jar > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Left4Status-plugins
+          path: plugins/build/release/
+          if-no-files-found: error
+          retention-days: 90
+
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports: ['8765:8000']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: aws-actions/setup-sam@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm exec vitest run apps/backend/tests
+      - run: pnpm bundle
+      - run: sam validate --lint --template-file infrastructure/template.yaml
+      - run: sam validate --lint --template-file infrastructure/bootstrap.yaml
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: status-build
+          path: |
+            infrastructure/template.yaml
+            infrastructure/dist/
+            apps/web/build/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+  deploy:
+    needs: [verify, plugins]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_DEPLOY_ROLE != ''
+    concurrency:
+      group: left4status-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: status-build
+      - uses: aws-actions/setup-sam@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Ensure the AWS CLI includes Amplify Gen 3
+        run: |
+          if ! aws amplifygen3 help >/dev/null 2>&1; then
+            curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o "$RUNNER_TEMP/awscli.zip"
+            unzip -q "$RUNNER_TEMP/awscli.zip" -d "$RUNNER_TEMP"
+            "$RUNNER_TEMP/aws/install" -i "$RUNNER_TEMP/cli" -b "$RUNNER_TEMP/bin"
+            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          fi
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Deploy AWS resources and publish the verified site
+        env:
+          ARTIFACT_BUCKET: ${{ vars.ARTIFACT_BUCKET }}
+          RUNTIME_BOUNDARY: ${{ vars.RUNTIME_BOUNDARY }}
+          ENABLE_ALERTS: ${{ vars.ENABLE_ALERTS || 'false' }}
+        run: bash scripts/deploy.sh

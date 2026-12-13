@@ -1,0 +1,5 @@
+name: Left4Status
+main: org.left4craft.status.PaperStatus
+version: '3.0.0'
+api-version: '26.2'
+author: Left4Craft

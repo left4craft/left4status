@@ -1,0 +1,120 @@
+import { TransactWriteCommand, type TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
+import {
+  date,
+  services,
+  DAY,
+  type Reading,
+  type Notice,
+  type Day,
+  type Snapshot,
+} from '../../../packages/contracts';
+import { aggregate, changes, evaluate, publicStatus, type Evaluation } from '../../../packages/health';
+import { minecraft } from '../../../config/services';
+import { get, query, table, metrics, incidents, key, db, logger } from './db';
+import { ping, website } from './ping';
+
+type Daily = Record<string, Day>;
+export async function handler() {
+  const started = Date.now();
+  const minute = Math.floor(started / 60000);
+  const at = minute * 60000;
+  const today = date(at);
+  const [previous, daily, notices, readings, checks] = await Promise.all([
+    get<Evaluation>('evaluation'),
+    get<Daily>('days', today, metrics),
+    query<Notice>(incidents, 'manual', String(at - DAY * 90)),
+    Promise.all(
+      services
+        .filter((s) => s.type !== 'web')
+        .map(async (s) => [s.id, await get<Reading>('beat', s.id)] as const),
+    ),
+    Promise.all(
+      services
+        .filter((s) => s.type !== 'paper')
+        .map(
+          async (s) =>
+            [
+              s.id,
+              s.type === 'proxy' ? await ping(minecraft.host, minecraft.port) : await website(s.url!),
+            ] as const,
+        ),
+    ),
+  ]);
+  if (previous && previous.at >= at) return;
+  const now = started;
+  const current = evaluate({
+    at: now,
+    beats: Object.fromEntries(readings),
+    checks: Object.fromEntries(checks),
+    previous,
+    notices,
+  });
+  const summary: Snapshot = { at: now, services: current.services.map(publicStatus) };
+  const updates: TransactWriteCommandInput['TransactItems'] = [];
+  const counts = daily ?? {};
+  for (const s of current.services) {
+    const d = (counts[s.id] ??= { date: today, counts: {} });
+    d.counts[s.state] = (d.counts[s.state] ?? 0) + 1;
+    if (minute % 5 === 4 && s.buffer.length) {
+      // Keep each chunk small, even with 90 days of samples.
+      const hour = new Date(at).toISOString().slice(0, 13);
+      updates.push({
+        Update: {
+          TableName: metrics,
+          Key: key('points#' + s.id, hour),
+          UpdateExpression: 'SET #v=list_append(if_not_exists(#v,:empty),:p),expires=:exp',
+          ExpressionAttributeNames: { '#v': 'value' },
+          ExpressionAttributeValues: {
+            ':empty': [],
+            ':p': [aggregate(s.buffer, at)],
+            ':exp': Math.floor((at + 91 * DAY) / 1000),
+          },
+        },
+      });
+    }
+  }
+  updates.push(
+    {
+      Put: {
+        TableName: table,
+        Item: { ...key('evaluation'), value: current },
+        ConditionExpression: previous ? '#v.#at = :previous' : 'attribute_not_exists(pk)',
+        ...(previous
+          ? {
+              ExpressionAttributeNames: { '#v': 'value', '#at': 'at' },
+              ExpressionAttributeValues: { ':previous': previous.at },
+            }
+          : {}),
+      },
+    },
+    { Put: { TableName: table, Item: { ...key('public'), value: summary } } },
+    { Put: { TableName: metrics, Item: { ...key('days', today), value: counts } } },
+  );
+  const changed = changes(previous, current);
+  if (changed.length) {
+    const descriptions = changed.map(
+      (s) => services.find((d) => d.id === s.id)!.name + ' — ' + s.reason,
+    );
+    const event: Notice = {
+      kind: 'incident',
+      ids: changed.map((s) => s.id),
+      start: now,
+      title: descriptions.join(' · '),
+    };
+    updates.push({
+      Put: {
+        TableName: incidents,
+        Item: { ...key('events', String(at)), value: event, message: event.title },
+      },
+    });
+  }
+  await db.send(new TransactWriteCommand({ TransactItems: updates }));
+  for (const service of changed) {
+    logger.info('Service state changed', {
+      server: service.id,
+      previous: previous?.services.find((s) => s.id === service.id)?.reported,
+      state: service.reported,
+    });
+  }
+  logger.info('Evaluated services', { changes: changed.length, minute });
+}

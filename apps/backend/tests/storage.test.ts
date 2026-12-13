@@ -1,0 +1,126 @@
+import { test, expect, vi } from 'vitest';
+import { CreateTableCommand } from '@aws-sdk/client-dynamodb';
+import { GetCommand } from '@aws-sdk/lib-dynamodb';
+import { createHmac } from 'node:crypto';
+
+vi.mock('../src/ping', () => ({ ping: async () => true, website: async () => true }));
+test('signed heartbeat -> transactions -> history, metrics and incident read API', async () => {
+  const prefix = 'test' + Date.now();
+  Object.assign(process.env, {
+    AWS_REGION: 'us-west-2',
+    AWS_ACCESS_KEY_ID: 'local',
+    AWS_SECRET_ACCESS_KEY: 'local',
+    AWS_ENDPOINT_URL_DYNAMODB: 'http://127.0.0.1:8765',
+    TABLE: prefix + 'state',
+    METRICS: prefix + 'metrics',
+    INCIDENTS: prefix + 'incidents',
+  });
+  const { db, metrics, table, incidents } = await import('../src/db');
+  for (const TableName of [table, metrics, incidents]) {
+    await db.send(
+      new CreateTableCommand({
+        TableName,
+        BillingMode: 'PAY_PER_REQUEST',
+        KeySchema: [
+          { AttributeName: 'pk', KeyType: 'HASH' },
+          { AttributeName: 'sk', KeyType: 'RANGE' },
+        ],
+        AttributeDefinitions: [
+          { AttributeName: 'pk', AttributeType: 'S' },
+          { AttributeName: 'sk', AttributeType: 'S' },
+        ],
+      }),
+    );
+  }
+  const { receiver } = await import('../src/ingest');
+  const { handler } = await import('../src/monitor');
+  const { app } = await import('../src/api');
+  let time = Math.floor(Date.now() / 300000) * 300000;
+  vi.spyOn(Date, 'now').mockImplementation(() => time);
+  const ingest = receiver(async () => 'local-test');
+  async function heartbeat(state: string) {
+    const body = JSON.stringify({
+      server: 'hub',
+      state,
+      version: 1,
+      timestamp: time,
+      players: 1,
+      tps: 20,
+      mspt: 11,
+      heapPercent: 75,
+    });
+    const res = await ingest.request('/v1/heartbeat', {
+      method: 'POST',
+      body,
+      headers: {
+        'X-Left4Status-Signature': createHmac('sha256', 'local-test').update(body).digest('hex'),
+      },
+    });
+    return res.status;
+  }
+  try {
+    for (let i = 0; i < 7; i++) {
+      expect(await heartbeat(i < 5 ? 'ready' : 'stopped')).toBe(204);
+      expect(await heartbeat('ready')).toBe(409);
+      await handler();
+      await handler();
+      if (i === 0) {
+        const response = await app.request('/v1/services/hub');
+        const { service } = await response.json();
+        expect(service.players).toBe(1);
+        expect(service).not.toHaveProperty('heapPercent');
+      }
+      time += 60000;
+    }
+    async function read(path: string) {
+      const r = await app.request('/v1/' + path);
+      expect(r.status).toBe(200);
+      return r.json();
+    }
+    expect((await read('services/hub')).service.state).toBe('offline');
+    expect((await read('status')).services.length).toBeGreaterThan(4);
+    expect((await read('incidents'))[0].ids).toContain('hub');
+    expect((await read('metrics/hub'))[0].slice(1)).toEqual([1, 20, 11]);
+    const history = await read('history');
+    expect(
+      history.hub.reduce(
+        (sum: number, d: { counts: { online: number } }) => sum + (d.counts.online ?? 0),
+        0,
+      ),
+    ).toBe(5);
+    expect(
+      (await db.send(new GetCommand({ TableName: table, Key: { pk: 'public', sk: 'current' } }))).Item
+        ?.value.services[0],
+    ).not.toHaveProperty('buffer');
+    const { deliver } = await import('../src/notify');
+    const fakeDiscord = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fakeDiscord);
+    const stream = {
+      Records: [
+        {
+          eventName: 'INSERT' as const,
+          dynamodb: {
+            NewImage: {
+              pk: { S: 'events' },
+              sk: { S: String(time - 60000) },
+              message: { S: 'Hub stopped' },
+            },
+          },
+        },
+      ],
+    };
+    const notify = deliver(async () => 'https://example.invalid/discord');
+    const send = () => notify(stream, {} as import('aws-lambda').Context, () => {});
+    await send();
+    expect(fakeDiscord).not.toHaveBeenCalled();
+    vi.stubEnv('ALERTS', 'true');
+    await send();
+    await send();
+    expect(fakeDiscord).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    db.destroy();
+  }
+}, 30000);

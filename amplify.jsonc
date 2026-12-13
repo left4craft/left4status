@@ -1,0 +1,7 @@
+{
+  "name": "left4status",
+  "deploy": {
+    "build": "pnpm build",
+    "output_directory": "apps/web/build"
+  }
+}
