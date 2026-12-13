@@ -2,7 +2,7 @@
 set -euo pipefail
 : "${ARTIFACT_BUCKET:?Set ARTIFACT_BUCKET from bootstrap outputs}"
 : "${RUNTIME_BOUNDARY:?Set RUNTIME_BOUNDARY from bootstrap outputs}"
-export AWS_REGION=us-west-2
+export AWS_REGION=ca-central-1
 export AWS_DEFAULT_REGION="$AWS_REGION"
 export AWS_PAGER=""
 stack=left4status-v3

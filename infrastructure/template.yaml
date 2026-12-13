@@ -150,27 +150,27 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${Ingest}'
-      RetentionInDays: 14
+      RetentionInDays: 30
   ApiLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${Api}'
-      RetentionInDays: 14
+      RetentionInDays: 30
   MonitorLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${Monitor}'
-      RetentionInDays: 14
+      RetentionInDays: 30
   NotifyLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${Notify}'
-      RetentionInDays: 14
+      RetentionInDays: 30
   ServerLogs:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/${AWS::StackName}/servers'
-      RetentionInDays: 3
+      RetentionInDays: 30
   MonitorAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:

@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 const url = new URL(process.argv[2]);
 if (
   url.protocol !== 'https:' ||
-  !url.hostname.endsWith('.lambda-url.us-west-2.on.aws') ||
+  !url.hostname.endsWith('.lambda-url.ca-central-1.on.aws') ||
   url.pathname !== '/'
 )
   throw new Error('Unexpected Lambda URL');

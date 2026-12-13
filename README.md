@@ -25,7 +25,7 @@ pnpm build
 pnpm exec playwright install chromium
 pnpm e2e
 ./plugins/gradlew -p plugins build
-sam validate --lint --region us-west-2 --template-file infrastructure/template.yaml
+sam validate --lint --region ca-central-1 --template-file infrastructure/template.yaml
 ```
 
 The browser tests use a local production server and stub API calls. For the storage test, run DynamoDB Local on loopback port 8765. With Docker, start `docker run --rm -p 127.0.0.1:8765:8000 amazon/dynamodb-local` in another terminal. Then run `pnpm exec vitest run apps/backend/tests`. The suite uses temporary table names and a fake Discord destination. Stop the temporary container when finished.

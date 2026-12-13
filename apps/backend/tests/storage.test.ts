@@ -7,7 +7,7 @@ vi.mock('../src/ping', () => ({ ping: async () => true, website: async () => tru
 test('signed heartbeat -> transactions -> history, metrics and incident read API', async () => {
   const prefix = 'test' + Date.now();
   Object.assign(process.env, {
-    AWS_REGION: 'us-west-2',
+    AWS_REGION: 'ca-central-1',
     AWS_ACCESS_KEY_ID: 'local',
     AWS_SECRET_ACCESS_KEY: 'local',
     AWS_ENDPOINT_URL_DYNAMODB: 'http://127.0.0.1:8765',

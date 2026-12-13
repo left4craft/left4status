@@ -26,7 +26,7 @@ export function agentConfig(mappings: string[], root = '/var/lib/pterodactyl/vol
     };
   });
   return {
-    agent: { region: 'us-west-2' },
+    agent: { region: 'ca-central-1' },
     logs: { logs_collected: { files: { collect_list: files } } },
   };
 }

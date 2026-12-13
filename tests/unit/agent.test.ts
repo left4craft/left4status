@@ -6,6 +6,7 @@ import { services } from '../../config/services';
 test('collect only the mapped game log files, without filtering their contents', () => {
   const uuid = '12345678-1234-1234-1234-123456789abc';
   const config = agentConfig(['hub=' + uuid], '/data');
+  expect(config.agent.region).toBe('ca-central-1');
   expect(config.logs.logs_collected.files.collect_list).toEqual([
     {
       file_path: '/data/' + uuid + '/logs/latest.log',
