@@ -7,7 +7,39 @@
   }
 }
 
+/* Match the design system's RefreshBar button before React takes over. */
+.l4c-refresh > a {
+  padding: 8px;
+  color: var(--l4c-accent);
+}
+
+.l4c-refresh .absolute-time {
+  display: none;
+}
+
+/* Reserve the plot, its caption and date axis through loading, error and empty states. */
+.l4c-plot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(234px, auto);
+  row-gap: 20px;
+}
+
+.l4c-plot figure {
+  margin: 0;
+}
+
+.l4c-plot .l4c-feedback {
+  align-content: center;
+}
+
 @media (scripting: none) {
+  .l4c-refresh .absolute-time {
+    display: inline;
+  }
+
+  .l4c-refresh .relative-age,
+  .l4c-plot,
   .l4c-header button,
   .l4c-scrub input {
     display: none;

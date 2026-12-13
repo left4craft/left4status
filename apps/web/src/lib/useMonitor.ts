@@ -22,7 +22,8 @@ export function useMonitor(initial?: InitialData) {
     async function update(force = false) {
       if (pending || document.hidden) return;
       pending = true;
-      setBusy(true);
+      // Keep the refresh control stable during automatic revalidation.
+      if (force) setBusy(true);
       const fetchHistory = force || Date.now() - historyTime.current >= 240000;
       // A slow timeline must not delay the current service state.
       const extras = Promise.allSettled([
@@ -63,7 +64,8 @@ export function useMonitor(initial?: InitialData) {
     // so time spent in a cache or in transit does not extend freshness.
     const mounted = Date.now();
     setNow(mounted);
-    if (!initial || refresh || incomplete || mounted - initial.snapshot.at >= 60000) void update(true);
+    if (!initial || refresh) void update(true);
+    else if (incomplete || mounted - initial.snapshot.at >= 60000) void update();
     const timer = window.setInterval(poll, 60000);
     document.addEventListener('visibilitychange', poll);
     return () => {

@@ -154,7 +154,8 @@ test('the overview and detail pages show current health without JavaScript', asy
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Survival');
   await expect(page.locator('.l4c-state')).toHaveText('Operational');
   await expect(page.getByText(/12 players/)).toBeVisible();
-  await expect(page.getByText(/Loading/)).toHaveCount(0);
+  await expect(page.locator('.l4c-plot')).toBeHidden();
+  await expect(page.getByText(/Loading/)).toBeHidden();
   await page.close();
 });
 
@@ -181,3 +182,74 @@ test('hydration keeps the server heading and refresh still updates the dashboard
   await expect(page.getByRole('heading', { name: 'Network outage' })).toBeVisible();
   expect(monitor.errors).toEqual([]);
 });
+
+async function holdRequests(page: Page, pattern: string) {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(pattern, async (route) => {
+    await ready;
+    await route.fallback();
+  });
+  return release;
+}
+
+// Hold the module until the server HTML has painted. The tall viewport also
+// exposes shifts in Recent activity below the chart on the detail page.
+for (const [width, path] of [
+  [1280, '/'],
+  [375, '/'],
+  [1280, '/services/survival/'],
+  [360, '/services/survival/'],
+] as const) {
+  test(`stable layout at ${width}px on ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1700 });
+    const monitor = await mockMonitor(page);
+    await serverPage(page);
+    const startScript = await holdRequests(page, '**/_app/*.js');
+    const loadMetrics = await holdRequests(page, '**/v1/metrics/**');
+    // Exercise the fallback font on a slow mobile connection.
+    if (width < 500)
+      await page.route('**/*.woff2', async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 220));
+        await route.continue();
+      });
+    await page.addInitScript(() => {
+      const shifts: number[] = [];
+      Object.assign(window, { shifts });
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries())
+          shifts.push((entry as PerformanceEntry & { value: number }).value);
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+
+    const measure = () =>
+      page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const elements = document.querySelectorAll(
+          '.l4c-status-hero, .l4c-refresh, .l4c-refresh > :last-child, .l4c-service-group, .l4c-plot, #incidents, .l4c-notice-time, .l4c-footer',
+        );
+        return Array.from(elements, (node) => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return [x, y, width, height];
+        });
+      });
+
+    await page.goto(path, { waitUntil: 'commit' });
+    await page.getByRole('link', { name: 'Refresh', exact: true }).waitFor();
+    const before = await measure();
+    startScript();
+    await page.getByRole('button', { name: 'Refresh', exact: true }).waitFor();
+    if (path !== '/') {
+      await expect(page.locator('.l4c-plot .l4c-feedback')).toBeVisible();
+      expect(await measure()).toEqual(before);
+      loadMetrics();
+      await page.locator('.l4c-plot figure').waitFor();
+    }
+    expect(await measure()).toEqual(before);
+    expect(await page.evaluate(() => Reflect.get(window, 'shifts'))).toEqual([]);
+    expect(monitor.errors).toEqual([]);
+  });
+}

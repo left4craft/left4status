@@ -14,8 +14,6 @@ export type InitialData = {
 
 export const utc = (at: number) => new Date(at).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
 export const demo = import.meta.env?.DEV && !import.meta.env.VITE_API_URL;
-export const when = (at: number) =>
-  new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 let configured: Promise<string> | undefined;
 async function apiUrl() {
   if (import.meta.env?.DEV) return import.meta.env.VITE_API_URL;
