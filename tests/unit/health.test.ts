@@ -85,3 +85,41 @@ test('one failed ping does not notify, continued outage sends one change', () =>
   expect(changes(first, down).map((s) => s.id)).toEqual(['proxy']);
   expect(changes(down, sample({ previous: down, publicUp: false }))).toEqual([]);
 });
+
+test('web incidents require confirmed failures and recoveries, even across blocked probes', () => {
+  let previous: Evaluation | undefined;
+  const step = (website?: boolean | 'blocked') => {
+    const next = evaluate({
+      at: (previous?.at ?? at) + 60000,
+      beats: {},
+      notices: [],
+      checks: { website, wiki: true },
+      previous,
+    });
+    const state = next.services.find((s) => s.id === 'website')!.state;
+    const events = changes(previous, next).map((s) => s.id);
+    previous = next;
+    return [state, events];
+  };
+  expect(step()).toEqual(['unknown', []]);
+  expect(step(true)).toEqual(['online', []]);
+  expect(step(false)).toEqual(['unknown', []]);
+  expect(step('blocked')).toEqual(['unknown', []]);
+  expect(step(false)).toEqual(['unknown', []]);
+  expect(step(false)).toEqual(['offline', ['website']]);
+  expect(step(false)).toEqual(['offline', []]);
+  expect(step(true)).toEqual(['offline', []]);
+  expect(step('blocked')).toEqual(['unknown', []]);
+  expect(step(true)).toEqual(['offline', []]);
+  expect(step(true)).toEqual(['online', ['website']]);
+  expect(step('blocked')).toEqual(['unknown', []]);
+  expect(step(true)).toEqual(['online', []]);
+});
+
+test('a skipped minute resets the web failure streak', () => {
+  const check = { beats: {}, notices: [], checks: { wiki: false, website: true } };
+  const first = evaluate({ ...check, at });
+  const second = evaluate({ ...check, at: at + 120000, previous: first });
+  expect(second.services.find((s) => s.id === 'wiki')?.failures).toBe(1);
+  expect(changes(first, second)).toEqual([]);
+});

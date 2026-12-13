@@ -1,10 +1,49 @@
-import type { DynamoDBStreamHandler } from 'aws-lambda';
+import type { DynamoDBStreamEvent, Handler } from 'aws-lambda';
 import { secret, logger, db, incidents } from './db';
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
+async function post(lookup: typeof secret, message: string) {
+  const webhook = await lookup('discord');
+  let url: URL;
+  try {
+    url = new URL(webhook);
+  } catch {
+    throw new Error('Invalid Discord webhook URL');
+  }
+  // Wait for Discord to confirm the message before recording delivery.
+  url.searchParams.set('wait', 'true');
+  const res = await fetch(url, {
+    method: 'POST',
+    signal: AbortSignal.timeout(5000),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      allowed_mentions: { parse: [] },
+      embeds: [
+        {
+          title: 'Left4Craft status update',
+          description: message.slice(0, 3900),
+          url: process.env.STATUS_URL,
+          color: 0x48bb95,
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    }),
+  }).catch(() => null);
+  await res?.body?.cancel().catch(() => {});
+  if (!res?.ok) {
+    logger.error('Webhook delivery failed', { status: res?.status });
+    throw new Error('Discord unavailable');
+  }
+}
+
 export const deliver =
-  (lookup = secret): DynamoDBStreamHandler =>
+  (lookup = secret): Handler<DynamoDBStreamEvent | { test: 'discord' }, void> =>
   async (event) => {
+    if ('test' in event) {
+      if (event.test !== 'discord') throw new Error('Unknown notification test');
+      if (process.env.ALERTS !== 'true') throw new Error('Discord alerts are disabled');
+      return post(lookup, 'Test notification. No service status has changed.');
+    }
     if (process.env.ALERTS !== 'true') return;
     for (const record of event.Records) {
       const row = record.dynamodb?.NewImage;
@@ -29,28 +68,7 @@ export const deliver =
         if (e.name === 'ConditionalCheckFailedException' && e.Item?.sentAt) continue;
         throw err;
       }
-      const url = await lookup('discord');
-      const res = await fetch(url, {
-        method: 'POST',
-        signal: AbortSignal.timeout(5000),
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          allowed_mentions: { parse: [] },
-          embeds: [
-            {
-              title: 'Left4Craft status update',
-              description: row.message.S.slice(0, 3900),
-              url: process.env.STATUS_URL,
-              color: 0x48bb95,
-              timestamp: new Date().toISOString(),
-            },
-          ],
-        }),
-      }).catch(() => null);
-      if (!res?.ok) {
-        logger.error('Webhook delivery failed', { status: res?.status });
-        throw new Error('Discord unavailable');
-      }
+      await post(lookup, row.message.S);
       await db.send(
         new UpdateCommand({
           TableName: incidents,

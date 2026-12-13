@@ -6,6 +6,18 @@ export const services: Service[] = [
   { id: 'survival', type: 'paper', name: 'Survival' },
   { id: 'creative', type: 'paper', name: 'Creative' },
   { id: 'partygames', type: 'paper', name: 'Party Games' },
-  { id: 'website', type: 'web', name: 'Main website', url: 'https://left4craft.org/' },
-  { id: 'wiki', type: 'web', name: 'Wiki', url: 'https://wiki.left4craft.org/' },
+  {
+    id: 'website',
+    type: 'web',
+    name: 'Main website',
+    url: 'https://www.left4craft.org/',
+    title: 'Left4Craft',
+  },
+  {
+    id: 'wiki',
+    type: 'web',
+    name: 'Wiki',
+    url: 'https://wiki.left4craft.org/',
+    title: 'Left4Craft Wiki',
+  },
 ];

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { services } from '../../config/services';
 export { services };
-export type Service = { id: string; name: string; type: 'proxy' | 'paper' | 'web'; url?: string };
+export type WebService = { id: string; name: string; type: 'web'; url: string; title: string };
+export type Service = WebService | { id: string; name: string; type: 'proxy' | 'paper'; url?: never };
 export type State = 'online' | 'degraded' | 'severe' | 'offline' | 'unknown' | 'maintenance';
 export type Status = {
   id: string;

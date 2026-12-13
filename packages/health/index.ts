@@ -20,7 +20,7 @@ export type Evaluation = { at: number; services: Evaluated[] };
 type Input = {
   at: number;
   beats: Record<string, Reading | undefined>;
-  checks: Record<string, boolean>;
+  checks: Partial<Record<string, boolean | 'blocked'>>;
   notices: Notice[];
   previous?: Evaluation;
 };
@@ -32,7 +32,8 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
     at,
     services: services.map((s) => {
       const old = previous?.services.find((x) => x.id === s.id);
-      const last = recent ? old : undefined;
+      const consecutive = previous && Math.floor(at / 60000) === Math.floor(previous.at / 60000) + 1;
+      const last = (s.type === 'web' ? consecutive : recent) ? old : undefined;
       const beat = fresh(beats[s.id], at);
       const ready = beat?.state === 'ready';
       const reachable =
@@ -42,6 +43,7 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
             : undefined
           : checks[s.id];
       const startingAt = beat?.state === 'starting' ? (last?.startingAt ?? at) : undefined;
+      const unverified = s.type === 'web' && typeof reachable !== 'boolean';
       const starting = startingAt !== undefined && at - startingAt < 90000;
       const fail =
         (!starting && reachable === false) || beat?.state === 'stopped' || beat?.state === 'stalled';
@@ -57,6 +59,9 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
       if (manual) {
         state = manual.kind === 'maintenance' ? 'maintenance' : 'offline';
         reason = manual.title;
+      } else if (unverified) {
+        state = 'unknown';
+        reason = reachable === 'blocked' ? 'Monitoring request blocked' : 'No web check';
       } else if (failures >= 2) {
         state = 'offline';
         reason =
@@ -83,20 +88,22 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
         reason = 'Slow ticks';
       }
       const good = state === 'online' && slow === 0 ? (last?.good ?? 0) + 1 : 0;
+      // An inconclusive web check breaks the success streak without clearing an outage.
+      const recovering = s.type === 'web' ? old?.reported : last?.state;
       if (
-        last &&
+        recovering &&
         state === 'online' &&
         good < 2 &&
-        ['offline', 'degraded', 'severe'].includes(last.state)
+        ['offline', 'degraded', 'severe'].includes(recovering)
       ) {
-        state = last.state;
+        state = recovering;
         reason = 'Waiting for recovery';
       }
       const buffer =
         last?.buffer.filter((p) => Math.floor(p[0] / 300000) === Math.floor(at / 300000)) ?? [];
       if (ready) buffer.push([at, beat.players ?? null, tps ?? null, beat.mspt ?? null]);
-      // A single failed check is visible in the UI but never pages Discord.
-      const reported = failures === 1 && !manual ? old?.reported : state;
+      // Keep unconfirmed observations out of the incident stream.
+      const reported = !manual && (failures === 1 || unverified) ? old?.reported : state;
       return {
         id: s.id,
         state,
@@ -135,6 +142,7 @@ export function aggregate(points: Point[], at: number): Point {
 export function changes(previous: Evaluation | undefined, current: Evaluation) {
   return current.services.filter((s) => {
     const old = previous?.services.find((o) => o.id === s.id);
+    if (!old?.reported && s.reported === 'online') return false;
     return old && s.reported !== undefined && s.reported !== old.reported;
   });
 }

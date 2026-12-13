@@ -63,12 +63,3 @@ export function ping(host: string, port: number) {
     });
   });
 }
-export async function website(url: string) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
-    await res.body?.cancel();
-    return res.ok;
-  } catch {
-    return false;
-  }
-}

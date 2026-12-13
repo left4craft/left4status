@@ -3,7 +3,8 @@ import { CreateTableCommand } from '@aws-sdk/client-dynamodb';
 import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import { createHmac } from 'node:crypto';
 
-vi.mock('../src/ping', () => ({ ping: async () => true, website: async () => true }));
+vi.mock('../src/ping', () => ({ ping: async () => true }));
+vi.mock('../src/website', () => ({ website: async () => true }));
 test('signed heartbeat -> transactions -> history, metrics and incident read API', async () => {
   const prefix = 'test' + Date.now();
   Object.assign(process.env, {

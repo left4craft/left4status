@@ -11,7 +11,8 @@ import {
 import { aggregate, changes, evaluate, publicStatus, type Evaluation } from '../../../packages/health';
 import { minecraft } from '../../../config/services';
 import { get, query, table, metrics, incidents, key, db, logger } from './db';
-import { ping, website } from './ping';
+import { ping } from './ping';
+import { website } from './website';
 
 type Daily = Record<string, Day>;
 export async function handler() {
@@ -35,7 +36,7 @@ export async function handler() {
           async (s) =>
             [
               s.id,
-              s.type === 'proxy' ? await ping(minecraft.host, minecraft.port) : await website(s.url!),
+              s.type === 'web' ? await website(s) : await ping(minecraft.host, minecraft.port),
             ] as const,
         ),
     ),
