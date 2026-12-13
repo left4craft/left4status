@@ -2,7 +2,9 @@ import type { DynamoDBStreamEvent, Handler } from 'aws-lambda';
 import { secret, logger, db, incidents } from './db';
 import { UpdateCommand } from '@aws-sdk/lib-dynamodb';
 
-async function post(lookup: typeof secret, message: string) {
+const statusRole = '701904205144653886';
+
+async function post(lookup: typeof secret, message: string, kind: 'update' | 'test') {
   const webhook = await lookup('discord');
   let url: URL;
   try {
@@ -17,7 +19,8 @@ async function post(lookup: typeof secret, message: string) {
     signal: AbortSignal.timeout(5000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      allowed_mentions: { parse: [] },
+      ...(kind === 'update' ? { content: `<@&${statusRole}>` } : {}),
+      allowed_mentions: { parse: [], roles: kind === 'update' ? [statusRole] : [] },
       embeds: [
         {
           title: 'Left4Craft status update',
@@ -42,7 +45,7 @@ export const deliver =
     if ('test' in event) {
       if (event.test !== 'discord') throw new Error('Unknown notification test');
       if (process.env.ALERTS !== 'true') throw new Error('Discord alerts are disabled');
-      return post(lookup, 'Test notification. No service status has changed.');
+      return post(lookup, 'Test notification. No service status has changed.', 'test');
     }
     if (process.env.ALERTS !== 'true') return;
     for (const record of event.Records) {
@@ -68,7 +71,7 @@ export const deliver =
         if (e.name === 'ConditionalCheckFailedException' && e.Item?.sentAt) continue;
         throw err;
       }
-      await post(lookup, row.message.S);
+      await post(lookup, row.message.S, 'update');
       await db.send(
         new UpdateCommand({
           TableName: incidents,

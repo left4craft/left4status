@@ -29,8 +29,10 @@ test('a console test respects the alerts switch and posts a fixed test message w
   const [url, options] = request.mock.calls[0];
   expect(String(url)).toBe('https://example.invalid/webhook?thread_id=123&wait=true');
   expect(options?.method).toBe('POST');
-  expect(JSON.parse(String(options?.body))).toMatchObject({
-    allowed_mentions: { parse: [] },
+  const payload = JSON.parse(String(options?.body));
+  expect(payload).not.toHaveProperty('content');
+  expect(payload).toMatchObject({
+    allowed_mentions: { parse: [], roles: [] },
     embeds: [
       {
         description: expect.stringContaining('Test notification'),

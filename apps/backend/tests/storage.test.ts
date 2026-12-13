@@ -94,7 +94,7 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
         ?.value.services[0],
     ).not.toHaveProperty('buffer');
     const { deliver } = await import('../src/notify');
-    const fakeDiscord = vi.fn(async () => new Response(null, { status: 204 }));
+    const fakeDiscord = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fakeDiscord);
     const stream = {
       Records: [
@@ -118,6 +118,9 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
     await send();
     await send();
     expect(fakeDiscord).toHaveBeenCalledTimes(1);
+    const payload = JSON.parse(String(fakeDiscord.mock.calls[0][1]?.body));
+    expect(payload.content).toBe('<@&701904205144653886>');
+    expect(payload.allowed_mentions).toEqual({ parse: [], roles: ['701904205144653886'] });
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
