@@ -4,6 +4,7 @@ import {
   services,
   DAY,
   type Reading,
+  type WebReport,
   type Notice,
   type Day,
   type Snapshot,
@@ -12,7 +13,6 @@ import { aggregate, changes, evaluate, publicStatus, type Evaluation } from '../
 import { minecraft } from '../../../config/services';
 import { get, query, table, metrics, incidents, key, db, logger } from './db';
 import { ping } from './ping';
-import { website } from './website';
 
 type Daily = Record<string, Day>;
 export async function handler() {
@@ -20,7 +20,7 @@ export async function handler() {
   const minute = Math.floor(started / 60000);
   const at = minute * 60000;
   const today = date(at);
-  const [previous, daily, notices, readings, checks] = await Promise.all([
+  const [previous, daily, notices, readings, proxy, web] = await Promise.all([
     get<Evaluation>('evaluation'),
     get<Daily>('days', today, metrics),
     query<Notice>(incidents, 'manual', String(at - DAY * 90)),
@@ -29,24 +29,16 @@ export async function handler() {
         .filter((s) => s.type !== 'web')
         .map(async (s) => [s.id, await get<Reading>('beat', s.id)] as const),
     ),
-    Promise.all(
-      services
-        .filter((s) => s.type !== 'paper')
-        .map(
-          async (s) =>
-            [
-              s.id,
-              s.type === 'web' ? await website(s) : await ping(minecraft.host, minecraft.port),
-            ] as const,
-        ),
-    ),
+    ping(minecraft.host, minecraft.port),
+    get<WebReport>('web'),
   ]);
   if (previous && previous.at >= at) return;
   const now = started;
   const current = evaluate({
     at: now,
     beats: Object.fromEntries(readings),
-    checks: Object.fromEntries(checks),
+    checks: { proxy },
+    web,
     previous,
     notices,
   });

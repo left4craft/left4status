@@ -1,4 +1,5 @@
 import type { Service } from '../packages/contracts';
+export const freshness = 150000;
 export const minecraft = { host: 'mc.left4craft.org', port: 25565 };
 export const services: Service[] = [
   { id: 'proxy', type: 'proxy', name: 'Velocity' },

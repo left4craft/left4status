@@ -77,10 +77,12 @@ Resources:
               Resource: !GetAtt State.Arn
               Condition:
                 ForAllValues:StringEquals:
-                  dynamodb:LeadingKeys: [beat]
+                  dynamodb:LeadingKeys: [beat, web]
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/plugins/*'
+              Resource:
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/plugins/*'
+                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/cloudflare'
   Api:
     Type: AWS::Serverless::Function
     Properties:
@@ -238,6 +240,8 @@ Outputs:
     Value: !GetAtt ApiUrl.FunctionUrl
   HeartbeatEndpoint:
     Value: !Sub '${IngestUrl.FunctionUrl}v1/heartbeat'
+  WebReportEndpoint:
+    Value: !Sub '${IngestUrl.FunctionUrl}v1/web'
   IncidentTable:
     Value: !Ref Incidents
   MonitorName:

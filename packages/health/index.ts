@@ -1,7 +1,9 @@
+import { evaluateWeb } from './web';
 import {
   services,
   freshness,
   type Notice,
+  type WebReport,
   type Reading,
   type State,
   type Status,
@@ -14,26 +16,32 @@ export type Evaluated = Status & {
   good: number;
   reported?: State;
   startingAt?: number;
+  webAt?: number;
+  manual?: boolean;
   buffer: Point[];
 };
 export type Evaluation = { at: number; services: Evaluated[] };
 type Input = {
   at: number;
   beats: Record<string, Reading | undefined>;
-  checks: Partial<Record<string, boolean | 'blocked'>>;
+  checks: Partial<Record<string, boolean>>;
+  web?: WebReport;
   notices: Notice[];
   previous?: Evaluation;
 };
 const fresh = (r: Reading | undefined, at: number) => (r && at - r.received <= 90000 ? r : undefined);
-export function evaluate({ at, beats, checks, previous, notices }: Input): Evaluation {
+export function evaluate({ at, beats, checks, web, previous, notices }: Input): Evaluation {
   const recent = previous && at - previous.at <= freshness;
   const proxy = fresh(beats.proxy, at);
   return {
     at,
     services: services.map((s) => {
       const old = previous?.services.find((x) => x.id === s.id);
-      const consecutive = previous && Math.floor(at / 60000) === Math.floor(previous.at / 60000) + 1;
-      const last = (s.type === 'web' ? consecutive : recent) ? old : undefined;
+      const manual = notices.find(
+        (n) => n.ids.includes(s.id) && n.start <= at && at < (n.end ?? Infinity),
+      );
+      if (s.type === 'web') return evaluateWeb(s.id, at, web, old, manual);
+      const last = recent ? old : undefined;
       const beat = fresh(beats[s.id], at);
       const ready = beat?.state === 'ready';
       const reachable =
@@ -43,7 +51,6 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
             : undefined
           : checks[s.id];
       const startingAt = beat?.state === 'starting' ? (last?.startingAt ?? at) : undefined;
-      const unverified = s.type === 'web' && typeof reachable !== 'boolean';
       const starting = startingAt !== undefined && at - startingAt < 90000;
       const fail =
         (!starting && reachable === false) || beat?.state === 'stopped' || beat?.state === 'stalled';
@@ -51,17 +58,11 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
       const tps = ready ? beat.tps : undefined;
       const slow = tps !== undefined && tps < 18 ? (last?.slow ?? 0) + 1 : 0;
       const critical = tps !== undefined && tps < 15 ? (last?.critical ?? 0) + 1 : 0;
-      const manual = notices.find(
-        (n) => n.ids.includes(s.id) && n.start <= at && at < (n.end ?? Infinity),
-      );
       let state: State = 'online',
         reason = 'Operational';
       if (manual) {
         state = manual.kind === 'maintenance' ? 'maintenance' : 'offline';
         reason = manual.title;
-      } else if (unverified) {
-        state = 'unknown';
-        reason = reachable === 'blocked' ? 'Monitoring request blocked' : 'No web check';
       } else if (failures >= 2) {
         state = 'offline';
         reason =
@@ -73,7 +74,7 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
       } else if (fail) {
         state = last?.state === 'offline' ? 'offline' : 'unknown';
         reason = 'Confirming connectivity';
-      } else if (s.type !== 'web' && !ready) {
+      } else if (!ready) {
         state = 'unknown';
         reason = starting
           ? 'Starting up'
@@ -88,8 +89,7 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
         reason = 'Slow ticks';
       }
       const good = state === 'online' && slow === 0 ? (last?.good ?? 0) + 1 : 0;
-      // An inconclusive web check breaks the success streak without clearing an outage.
-      const recovering = s.type === 'web' ? old?.reported : last?.state;
+      const recovering = last?.state;
       if (
         recovering &&
         state === 'online' &&
@@ -103,7 +103,7 @@ export function evaluate({ at, beats, checks, previous, notices }: Input): Evalu
         last?.buffer.filter((p) => Math.floor(p[0] / 300000) === Math.floor(at / 300000)) ?? [];
       if (ready) buffer.push([at, beat.players ?? null, tps ?? null, beat.mspt ?? null]);
       // Keep unconfirmed observations out of the incident stream.
-      const reported = !manual && (failures === 1 || unverified) ? old?.reported : state;
+      const reported = !manual && failures === 1 ? old?.reported : state;
       return {
         id: s.id,
         state,

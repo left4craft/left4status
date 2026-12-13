@@ -1,7 +1,6 @@
 import { beforeEach, afterEach, expect, test, vi } from 'vitest';
-import { website } from '../../apps/backend/src/website';
+import { website } from '../../cloudflare/probe';
 import { services, type WebService } from '../../packages/contracts';
-import { logger } from '../../apps/backend/src/db';
 
 const [main, wiki] = services.filter((site): site is WebService => site.type === 'web');
 const request = vi.fn<typeof fetch>();
@@ -10,12 +9,11 @@ const html = (text: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('fetch', request.mockReset());
-  vi.spyOn(logger, 'warn').mockImplementation(() => {});
+  request.mockReset();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -32,29 +30,29 @@ test('checks each canonical home page and handles a split title without waiting 
   request
     .mockResolvedValueOnce(new Response(body, { headers: { 'Content-Type': 'text/html' } }))
     .mockResolvedValueOnce(html('<title>Left4Craft Wiki</title>'));
-  expect(await website(main)).toBe(true);
+  expect(await website(main, request)).toBe('up');
   expect(cancel).toHaveBeenCalledOnce();
-  expect(await website(wiki)).toBe(true);
+  expect(await website(wiki, request)).toBe('up');
   expect(request.mock.calls.map(([url]) => url)).toEqual([
     'https://www.left4craft.org/',
     'https://wiki.left4craft.org/',
   ]);
   expect(request.mock.calls[0][1]?.redirect).toBe('manual');
-  expect(logger.warn).not.toHaveBeenCalled();
+  expect(console.warn).not.toHaveBeenCalled();
 });
 
 test('a transient connection error gets a fresh attempt before affecting service health', async () => {
   request
     .mockRejectedValueOnce(new Error('network'))
     .mockResolvedValueOnce(html('<title>Left4Craft Wiki</title>'));
-  const result = website(wiki);
+  const result = website(wiki, request);
   await vi.advanceTimersByTimeAsync(999);
   expect(request).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(1);
-  expect(await result).toBe(true);
+  expect(await result).toBe('up');
   expect(request).toHaveBeenCalledTimes(2);
   expect(request.mock.calls[0][1]?.signal).not.toBe(request.mock.calls[1][1]?.signal);
-  expect(logger.warn).toHaveBeenCalledWith(
+  expect(console.warn).toHaveBeenCalledWith(
     'Web check failed',
     expect.objectContaining({ serviceId: 'wiki', attempt: 1, reason: 'network' }),
   );
@@ -69,9 +67,9 @@ test.each([
   ['late title', () => html(' '.repeat(65536) + '<title>Left4Craft</title>')],
 ])('rejects %s after two attempts', async (_, response) => {
   request.mockImplementation(async () => response());
-  const result = website(main);
+  const result = website(main, request);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(await result).toBe(false);
+  expect(await result).toBe('down');
   expect(request).toHaveBeenCalledTimes(2);
 });
 
@@ -79,6 +77,6 @@ test.each([403, 429, 200])('blocked probe (%i) is inconclusive and never retried
   const headers = new Headers();
   if (status === 200) headers.set('cf-mitigated', 'challenge');
   request.mockResolvedValueOnce(new Response(null, { status, headers }));
-  expect(await website(wiki)).toBe('blocked');
+  expect(await website(wiki, request)).toBe('blocked');
   expect(request).toHaveBeenCalledOnce();
 });

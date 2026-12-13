@@ -1,5 +1,4 @@
-import type { WebService } from '../../../packages/contracts';
-import { logger } from './db';
+import type { WebService, WebSample } from '../packages/contracts';
 
 // Read only the start of the HTML. Both sites put their title in the first KiB.
 async function matchesTitle(body: ReadableStream<Uint8Array>, expected: string) {
@@ -28,7 +27,7 @@ async function matchesTitle(body: ReadableStream<Uint8Array>, expected: string) 
   }
 }
 
-export async function website(site: WebService): Promise<boolean | 'blocked'> {
+export async function website(site: WebService, request: typeof fetch): Promise<WebSample['probe']> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, 1000));
     const started = Date.now();
@@ -36,7 +35,7 @@ export async function website(site: WebService): Promise<boolean | 'blocked'> {
     let response: Response | undefined;
     let reason: string;
     try {
-      response = await fetch(site.url, {
+      response = await request(site.url, {
         signal,
         redirect: 'manual',
         headers: { 'User-Agent': 'Left4Status/3.0', Accept: 'text/html' },
@@ -49,7 +48,7 @@ export async function website(site: WebService): Promise<boolean | 'blocked'> {
       } else if (!body || !/^text\/html\s*(;|$)/i.test(headers.get('content-type') ?? '')) {
         reason = 'content-type';
       } else if (await matchesTitle(body, site.title)) {
-        return true;
+        return 'up';
       } else {
         reason = 'title';
       }
@@ -58,7 +57,7 @@ export async function website(site: WebService): Promise<boolean | 'blocked'> {
     } finally {
       void response?.body?.cancel().catch(() => {});
     }
-    logger.warn('Web check failed', {
+    console.warn('Web check failed', {
       serviceId: site.id,
       attempt,
       reason,
@@ -68,5 +67,5 @@ export async function website(site: WebService): Promise<boolean | 'blocked'> {
     // A blocked probe tells us nothing about availability to players. Don't retry it.
     if (reason === 'blocked') return 'blocked';
   }
-  return false;
+  return 'down';
 }

@@ -21,7 +21,7 @@ function sample({
   return evaluate({
     at,
     beats: { hub: beat, proxy: { ...reading, server: 'proxy', backends: { hub: reach } } },
-    checks: { proxy: publicUp, website: true },
+    checks: { proxy: publicUp },
     previous,
     notices: [],
   });
@@ -93,7 +93,16 @@ test('web incidents require confirmed failures and recoveries, even across block
       at: (previous?.at ?? at) + 60000,
       beats: {},
       notices: [],
-      checks: { website, wiki: true },
+      checks: {},
+      web:
+        website === undefined
+          ? undefined
+          : {
+              version: 1,
+              timestamp: (previous?.at ?? at) + 60000,
+              website: { probe: website === true ? 'up' : website === false ? 'down' : 'blocked' },
+              wiki: { probe: 'up' },
+            },
       previous,
     });
     const state = next.services.find((s) => s.id === 'website')!.state;
@@ -117,9 +126,15 @@ test('web incidents require confirmed failures and recoveries, even across block
 });
 
 test('a skipped minute resets the web failure streak', () => {
-  const check = { beats: {}, notices: [], checks: { wiki: false, website: true } };
-  const first = evaluate({ ...check, at });
-  const second = evaluate({ ...check, at: at + 120000, previous: first });
+  const check = (timestamp: number) => ({
+    beats: {},
+    notices: [],
+    checks: {},
+    at: timestamp,
+    web: { version: 1, timestamp, wiki: { probe: 'down' }, website: { probe: 'up' } } as const,
+  });
+  const first = evaluate(check(at));
+  const second = evaluate({ ...check(at + 120000), previous: first });
   expect(second.services.find((s) => s.id === 'wiki')?.failures).toBe(1);
   expect(changes(first, second)).toEqual([]);
 });

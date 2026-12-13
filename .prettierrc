@@ -1,1 +1,1 @@
-{"singleQuote":true,"printWidth":105,"plugins":["prettier-plugin-svelte"],"overrides":[{"files":"*.svelte","options":{"parser":"svelte"}}]}
+{"singleQuote":true,"printWidth":105}

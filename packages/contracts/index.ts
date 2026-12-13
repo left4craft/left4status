@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { services } from '../../config/services';
 export { services };
-export type WebService = { id: string; name: string; type: 'web'; url: string; title: string };
+export { freshness } from '../../config/services';
+export type WebService = {
+  id: 'website' | 'wiki';
+  name: string;
+  type: 'web';
+  url: string;
+  title: string;
+};
 export type Service = WebService | { id: string; name: string; type: 'proxy' | 'paper'; url?: never };
 export type State = 'online' | 'degraded' | 'severe' | 'offline' | 'unknown' | 'maintenance';
 export type Status = {
@@ -26,7 +33,6 @@ export type History = Record<string, Day[]>;
 export type Point = [time: number, players: number | null, tps: number | null, mspt: number | null];
 export const DAY = 86400000;
 export const date = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-export const freshness = 150000;
 export function uptime(days: Day[]) {
   let good = 0,
     total = 0;
@@ -80,3 +86,22 @@ export const notice = z
     kind: z.enum(['maintenance', 'incident']),
   })
   .refine((n) => n.end > n.start && n.ids.every((id) => services.some((s) => s.id === id)));
+
+// Only per-host totals are reported. Missing analytics is distinct from a quiet site.
+const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const webSample = z
+  .object({
+    probe: z.enum(['up', 'down', 'blocked']),
+    traffic: z.object({ ok: count, errors: count }).strict().optional(),
+  })
+  .strict();
+export const webReport = z
+  .object({
+    version: z.literal(1),
+    timestamp: z.number().int().positive().multipleOf(60000),
+    website: webSample,
+    wiki: webSample,
+  })
+  .strict();
+export type WebSample = z.infer<typeof webSample>;
+export type WebReport = z.infer<typeof webReport>;

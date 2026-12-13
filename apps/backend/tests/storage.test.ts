@@ -4,7 +4,6 @@ import { GetCommand } from '@aws-sdk/lib-dynamodb';
 import { createHmac } from 'node:crypto';
 
 vi.mock('../src/ping', () => ({ ping: async () => true }));
-vi.mock('../src/website', () => ({ website: async () => true }));
 test('signed heartbeat -> transactions -> history, metrics and incident read API', async () => {
   const prefix = 'test' + Date.now();
   Object.assign(process.env, {
@@ -59,8 +58,27 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
     });
     return res.status;
   }
+  async function report() {
+    const body = JSON.stringify({
+      version: 1,
+      timestamp: time,
+      website: { probe: 'up' },
+      wiki: { probe: 'blocked' },
+    });
+    return (
+      await ingest.request('/v1/web', {
+        method: 'POST',
+        body,
+        headers: {
+          'X-Left4Status-Signature': createHmac('sha256', 'local-test').update(body).digest('hex'),
+        },
+      })
+    ).status;
+  }
   try {
     for (let i = 0; i < 7; i++) {
+      expect(await report()).toBe(204);
+      expect(await report()).toBe(409);
       expect(await heartbeat(i < 5 ? 'ready' : 'stopped')).toBe(204);
       expect(await heartbeat('ready')).toBe(409);
       await handler();
@@ -79,6 +97,8 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
       return r.json();
     }
     expect((await read('services/hub')).service.state).toBe('offline');
+    expect((await read('services/website')).service.state).toBe('online');
+    expect((await read('services/wiki')).service.state).toBe('unknown');
     expect((await read('status')).services.length).toBeGreaterThan(4);
     expect((await read('incidents'))[0].ids).toContain('hub');
     expect((await read('metrics/hub'))[0].slice(1)).toEqual([1, 20, 11]);
