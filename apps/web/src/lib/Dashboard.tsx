@@ -9,7 +9,6 @@ import {
   ServiceGroup,
   ServiceRow,
   StatusHero,
-  StatusLegend,
   StatusWindow,
   type MonitorReading,
 } from '@left4craft/ui';
@@ -94,7 +93,6 @@ export function Dashboard({ selected }: { selected?: Service }) {
           ))}
         </ServiceGroup>
       ))}
-      <StatusLegend />
       {selected && selected.type !== 'web' && (
         <Metrics id={selected.id} proxy={selected.type === 'proxy'} />
       )}

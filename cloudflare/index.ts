@@ -5,24 +5,19 @@ import { website } from './probe';
 export type Env = {
   WEBSITE: { fetch: typeof fetch };
   ZONE_ID: string;
+  LINKS_ZONE_ID?: string;
+  DOWNLOADS_ZONE_ID?: string;
   ANALYTICS_TOKEN: string;
   WEB_ENDPOINT: string;
   REPORT_SECRET: string;
 };
 
 const sites = services.filter((s): s is WebService => s.type === 'web');
-const main = sites.find((s) => s.id === 'website')!;
-const wiki = sites.find((s) => s.id === 'wiki')!;
-const pages = { ...wiki, url: 'https://left4craft-wiki.pages.dev/' };
-
-// Separate aliases avoid mixing traffic for other services on the same zone.
-const query = `query Traffic($zone: string, $website: filter, $wiki: filter) {
+// Query each hostname independently so permissions on one zone cannot affect another.
+const query = `query Traffic($zone: string, $filter: filter) {
   viewer {
     zones(filter: {zoneTag: $zone}) {
-      website: httpRequestsAdaptiveGroups(limit: 100, filter: $website) {
-        count dimensions { edgeResponseStatus }
-      }
-      wiki: httpRequestsAdaptiveGroups(limit: 100, filter: $wiki) {
+      traffic: httpRequestsAdaptiveGroups(limit: 100, filter: $filter) {
         count dimensions { edgeResponseStatus }
       }
     }
@@ -30,7 +25,7 @@ const query = `query Traffic($zone: string, $website: filter, $wiki: filter) {
 }`;
 
 type Row = { count: number; dimensions: { edgeResponseStatus: number } };
-type Zone = { website: Row[]; wiki: Row[] };
+type Zone = { traffic: Row[] };
 function summarize(rows: Row[]) {
   const totals = { ok: 0, errors: 0 };
   for (const {
@@ -46,16 +41,17 @@ function summarize(rows: Row[]) {
   return totals;
 }
 
-async function analytics(env: Env, timestamp: number) {
-  if (!env.ANALYTICS_TOKEN || !env.ZONE_ID) throw new Error('Missing analytics configuration');
+async function analytics(env: Env, timestamp: number, site: WebService, zoneId: string) {
+  if (!env.ANALYTICS_TOKEN || !zoneId) throw new Error('Missing analytics configuration');
   // Five completed minutes, allowing one minute for analytics to arrive.
-  const filter = (site: WebService) => ({
+  const filter = {
     clientRequestHTTPHost: new URL(site.url).hostname,
-    clientRequestPath: '/',
+    // Redirects and downloads happen on individual paths, not just the index.
+    clientRequestPath: site.id === 'links' || site.id === 'downloads' ? undefined : '/',
     requestSource: 'eyeball',
     datetime_geq: new Date(timestamp - 360000).toISOString(),
     datetime_lt: new Date(timestamp - 60000).toISOString(),
-  });
+  };
   const response = await fetch('https://api.cloudflare.com/client/v4/graphql', {
     method: 'POST',
     redirect: 'manual',
@@ -63,14 +59,14 @@ async function analytics(env: Env, timestamp: number) {
     signal: AbortSignal.timeout(6000),
     body: JSON.stringify({
       query,
-      variables: { zone: env.ZONE_ID, website: filter(main), wiki: filter(wiki) },
+      variables: { zone: zoneId, filter },
     }),
   });
   if (!response.ok) throw new Error('Analytics HTTP ' + response.status);
   const result = (await response.json()) as { errors?: unknown[]; data?: { viewer: { zones: Zone[] } } };
   const zone = result.data?.viewer?.zones?.[0];
   if (result.errors?.length || !zone) throw new Error('Analytics query failed');
-  return { website: summarize(zone.website), wiki: summarize(zone.wiki) };
+  return summarize(zone.traffic);
 }
 
 async function send(env: Env, report: WebReport) {
@@ -104,20 +100,30 @@ export default {
     }
     const timestamp = Math.floor(event.scheduledTime / 60000) * 60000;
     if (Date.now() - timestamp > 90000) return;
-    const [siteProbe, wikiProbe, traffic] = await Promise.all([
-      website(main, (url, init) => env.WEBSITE.fetch(url, init)),
-      website(pages, fetch),
-      analytics(env, timestamp).catch((err: unknown) => {
-        console.warn('Cloudflare analytics unavailable', err instanceof Error ? err.message : 'Unknown');
+    async function check(id: WebService['id'], zone: string) {
+      const site = sites.find((s) => s.id === id)!;
+      const target = id === 'wiki' ? { ...site, url: 'https://left4craft-wiki.pages.dev/' } : site;
+      const request: typeof fetch =
+        id === 'website' ? (url, init) => env.WEBSITE.fetch(url, init) : fetch;
+      const probe = await website(target, request);
+      const traffic = await analytics(env, timestamp, site, zone).catch((err: unknown) => {
+        console.warn(
+          'Cloudflare analytics unavailable',
+          id,
+          err instanceof Error ? err.message : 'Unknown',
+        );
         return undefined;
-      }),
+      });
+      return { probe, traffic };
+    }
+    // Omit new keys until the receiver supports them and their secrets are set.
+    const [websiteSample, wiki, links, downloads] = await Promise.all([
+      check('website', env.ZONE_ID),
+      check('wiki', env.ZONE_ID),
+      env.LINKS_ZONE_ID ? check('links', env.LINKS_ZONE_ID) : undefined,
+      env.DOWNLOADS_ZONE_ID ? check('downloads', env.DOWNLOADS_ZONE_ID) : undefined,
     ]);
-    const report: WebReport = {
-      version: 1,
-      timestamp,
-      website: { probe: siteProbe, traffic: traffic?.website },
-      wiki: { probe: wikiProbe, traffic: traffic?.wiki },
-    };
+    const report: WebReport = { version: 1, timestamp, website: websiteSample, wiki, links, downloads };
     await send(env, report);
     console.log('Web report delivered', report);
   },

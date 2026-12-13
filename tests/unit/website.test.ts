@@ -2,7 +2,9 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 import { website } from '../../cloudflare/probe';
 import { services, type WebService } from '../../packages/contracts';
 
-const [main, wiki] = services.filter((site): site is WebService => site.type === 'web');
+const [main, wiki, links, downloads] = services.filter(
+  (site): site is WebService => site.type === 'web',
+);
 const request = vi.fn<typeof fetch>();
 const html = (text: string) =>
   new Response(text, { headers: { 'Content-Type': 'text/html; charset=UTF-8' } });
@@ -79,4 +81,32 @@ test.each([403, 429, 200])('blocked probe (%i) is inconclusive and never retried
   request.mockResolvedValueOnce(new Response(null, { status, headers }));
   expect(await website(wiki, request)).toBe('blocked');
   expect(request).toHaveBeenCalledOnce();
+});
+
+test('short links must redirect to the homepage without following the redirect', async () => {
+  request.mockResolvedValueOnce(Response.redirect('https://www.left4craft.org/', 302));
+  expect(await website(links, request)).toBe('up');
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith(
+    'https://l4c.link/',
+    expect.objectContaining({ redirect: 'manual' }),
+  );
+});
+
+test('a redirect to an unrelated site or a generic 200 is a failed short link check', async () => {
+  request
+    .mockResolvedValueOnce(Response.redirect('https://example.invalid/'))
+    .mockResolvedValueOnce(html('<title>Left4Craft</title>'));
+  const result = website(links, request);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await result).toBe('down');
+});
+
+test('downloads checks only the index title', async () => {
+  request.mockResolvedValueOnce(
+    html('<title>Left4Craft Downloads</title><a href="/large.zip">File</a>'),
+  );
+  expect(await website(downloads, request)).toBe('up');
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith('https://left4craft.download/', expect.anything());
 });

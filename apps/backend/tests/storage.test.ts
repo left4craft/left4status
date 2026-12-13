@@ -64,6 +64,8 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
       timestamp: time,
       website: { probe: 'up' },
       wiki: { probe: 'blocked' },
+      links: { probe: 'up' },
+      downloads: { probe: 'up' },
     });
     return (
       await ingest.request('/v1/web', {
@@ -99,6 +101,8 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
     expect((await read('services/hub')).service.state).toBe('offline');
     expect((await read('services/website')).service.state).toBe('online');
     expect((await read('services/wiki')).service.state).toBe('unknown');
+    expect((await read('services/links')).service.state).toBe('online');
+    expect((await read('services/downloads')).service.state).toBe('online');
     expect((await read('status')).services.length).toBeGreaterThan(4);
     expect((await read('incidents'))[0].ids).toContain('hub');
     expect((await read('metrics/hub'))[0].slice(1)).toEqual([1, 20, 11]);

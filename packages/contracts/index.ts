@@ -3,12 +3,10 @@ import { services } from '../../config/services';
 export { services };
 export { freshness } from '../../config/services';
 export type WebService = {
-  id: 'website' | 'wiki';
   name: string;
   type: 'web';
   url: string;
-  title: string;
-};
+} & ({ id: 'website' | 'wiki' | 'downloads'; title: string } | { id: 'links'; redirectTo: string });
 export type Service = WebService | { id: string; name: string; type: 'proxy' | 'paper'; url?: never };
 export type State = 'online' | 'degraded' | 'severe' | 'offline' | 'unknown' | 'maintenance';
 export type Status = {
@@ -101,6 +99,9 @@ export const webReport = z
     timestamp: z.number().int().positive().multipleOf(60000),
     website: webSample,
     wiki: webSample,
+    // The Worker can enable each additional zone independently during rollout.
+    links: webSample.optional(),
+    downloads: webSample.optional(),
   })
   .strict();
 export type WebSample = z.infer<typeof webSample>;

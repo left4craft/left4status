@@ -27,11 +27,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function runWorker(analytics: unknown) {
+async function runWorker(analytics: Record<string, unknown>, zones: Partial<Env> = {}) {
   const env: Env = {
     WEBSITE: { fetch: vi.fn<typeof fetch>(async () => html('Left4Craft — Test')) },
     ANALYTICS_TOKEN: 'test-token',
     ZONE_ID: 'fake-zone',
+    ...zones,
     REPORT_SECRET: secret,
     WEB_ENDPOINT: 'https://ingest.invalid/v1/web',
   };
@@ -41,7 +42,17 @@ async function runWorker(analytics: unknown) {
   const ingest = receiver(read, store, emit);
   const request = vi.fn<typeof fetch>(async (url, init) => {
     if (url === 'https://left4craft-wiki.pages.dev/') return html('Left4Craft Wiki');
-    if (url === 'https://api.cloudflare.com/client/v4/graphql') return Response.json(analytics);
+    if (url === 'https://l4c.link/') return Response.redirect('https://www.left4craft.org/');
+    if (url === 'https://left4craft.download/') return html('Left4Craft Downloads');
+    if (url === 'https://api.cloudflare.com/client/v4/graphql') {
+      const { filter } = JSON.parse(String(init?.body)).variables;
+      const rows = analytics[filter.clientRequestHTTPHost];
+      return Response.json(
+        rows
+          ? { data: { viewer: { zones: [{ traffic: rows }] } } }
+          : { errors: [{ message: 'denied' }] },
+      );
+    }
     if (url === env.WEB_ENDPOINT) return ingest.request(url, init);
     throw new Error('Unexpected request');
   });
@@ -57,28 +68,22 @@ async function runWorker(analytics: unknown) {
 
 test('scheduled checks reach the signed receiver with only per-host aggregate results', async () => {
   const { store, request } = await runWorker({
-    data: {
-      viewer: {
-        zones: [
-          {
-            website: [row(200, 9), row(304, 4), row(403, 95), row(500, 3)],
-            wiki: [row(429, 1), row(503, 2)],
-          },
-        ],
-      },
-    },
+    'www.left4craft.org': [row(200, 9), row(304, 4), row(403, 95), row(500, 3)],
+    'wiki.left4craft.org': [row(429, 1), row(503, 2)],
   });
-  const [, init] = request.mock.calls.find(([url]) => String(url).includes('/graphql'))!;
-  const { variables } = JSON.parse(String(init?.body));
-  expect(variables.website).toMatchObject({
-    requestSource: 'eyeball',
-    clientRequestHTTPHost: 'www.left4craft.org',
-    clientRequestPath: '/',
-  });
-  expect(variables.wiki.clientRequestHTTPHost).toBe('wiki.left4craft.org');
-  expect(Date.parse(variables.website.datetime_lt) - Date.parse(variables.website.datetime_geq)).toBe(
-    300000,
-  );
+  const queries = request.mock.calls
+    .filter(([url]) => String(url).includes('/graphql'))
+    .map(([, init]) => JSON.parse(String(init?.body)).variables);
+  expect(queries).toHaveLength(2);
+  expect(queries.map((q) => q.filter.clientRequestHTTPHost).sort()).toEqual([
+    'wiki.left4craft.org',
+    'www.left4craft.org',
+  ]);
+  for (const { zone, filter } of queries) {
+    expect(zone).toBe('fake-zone');
+    expect(filter).toMatchObject({ requestSource: 'eyeball', clientRequestPath: '/' });
+    expect(Date.parse(filter.datetime_lt) - Date.parse(filter.datetime_geq)).toBe(300000);
+  }
   expect(store).toHaveBeenCalledWith(
     {
       version: 1,
@@ -91,8 +96,53 @@ test('scheduled checks reach the signed receiver with only per-host aggregate re
 });
 
 test('an analytics error does not erase either hosting check', async () => {
-  const { store } = await runWorker({ errors: [{ message: 'denied' }] });
+  const { store } = await runWorker({});
   expect(store).toHaveBeenCalledWith(sample({ probe: 'up' }), expect.any(Number));
+});
+
+test('each additional zone uses its own analytics and a failure only affects that site', async () => {
+  const { store, request } = await runWorker(
+    {
+      'www.left4craft.org': [],
+      'wiki.left4craft.org': [],
+      'l4c.link': [row(302, 12), row(404, 7), row(502, 1)],
+    },
+    { LINKS_ZONE_ID: 'links-zone', DOWNLOADS_ZONE_ID: 'downloads-zone' },
+  );
+  for (const [url, init] of request.mock.calls) {
+    if (!String(url).includes('/graphql')) continue;
+    const { zone, filter } = JSON.parse(String(init?.body)).variables;
+    if (filter.clientRequestHTTPHost.endsWith('.org')) continue;
+    expect(zone).toBe(filter.clientRequestHTTPHost === 'l4c.link' ? 'links-zone' : 'downloads-zone');
+    expect(filter).not.toHaveProperty('clientRequestPath');
+  }
+  const quiet = { probe: 'up', traffic: { ok: 0, errors: 0 } };
+  expect(store).toHaveBeenCalledWith(
+    {
+      version: 1,
+      timestamp,
+      website: quiet,
+      wiki: quiet,
+      links: { probe: 'up', traffic: { ok: 12, errors: 1 } },
+      downloads: { probe: 'up' },
+    },
+    expect.any(Number),
+  );
+});
+
+test('partial rollout leaves the missing zone unknown and preserves the other checks', async () => {
+  const { store } = await runWorker(
+    { 'left4craft.download': [] },
+    { DOWNLOADS_ZONE_ID: 'downloads-zone' },
+  );
+  expect(store).toHaveBeenCalledWith(
+    {
+      ...sample({ probe: 'up' }),
+      downloads: { probe: 'up', traffic: { ok: 0, errors: 0 } },
+    },
+    expect.any(Number),
+  );
+  expect(evaluateWeb('links', timestamp, sample({ probe: 'up' })).state).toBe('unknown');
 });
 
 test('web and plugin reports cannot be interchanged, forged or stale', async () => {

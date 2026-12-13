@@ -1,6 +1,7 @@
 import type { Service } from '../packages/contracts';
 export const freshness = 150000;
 export const minecraft = { host: 'mc.left4craft.org', port: 25565 };
+const homepage = 'https://www.left4craft.org/';
 export const services: Service[] = [
   { id: 'proxy', type: 'proxy', name: 'Velocity' },
   { id: 'hub', type: 'paper', name: 'Hub' },
@@ -11,7 +12,7 @@ export const services: Service[] = [
     id: 'website',
     type: 'web',
     name: 'Main website',
-    url: 'https://www.left4craft.org/',
+    url: homepage,
     title: 'Left4Craft',
   },
   {
@@ -20,5 +21,19 @@ export const services: Service[] = [
     name: 'Wiki',
     url: 'https://wiki.left4craft.org/',
     title: 'Left4Craft Wiki',
+  },
+  {
+    id: 'links',
+    type: 'web',
+    name: 'Short links',
+    url: 'https://l4c.link/',
+    redirectTo: homepage,
+  },
+  {
+    id: 'downloads',
+    type: 'web',
+    name: 'Downloads',
+    url: 'https://left4craft.download/',
+    title: 'Left4Craft Downloads',
   },
 ];

@@ -1,6 +1,6 @@
 import type { WebService, WebSample } from '../packages/contracts';
 
-// Read only the start of the HTML. Both sites put their title in the first KiB.
+// Read only the start of the HTML.
 async function matchesTitle(body: ReadableStream<Uint8Array>, expected: string) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -43,6 +43,15 @@ export async function website(site: WebService, request: typeof fetch): Promise<
       const { headers, status, body } = response;
       if (headers.get('cf-mitigated') === 'challenge' || status === 403 || status === 429) {
         reason = 'blocked';
+      } else if (site.id === 'links') {
+        const location = headers.get('location');
+        if (
+          [301, 302, 303, 307, 308].includes(status) &&
+          location &&
+          URL.parse(location, site.url)?.href === site.redirectTo
+        )
+          return 'up';
+        reason = 'redirect';
       } else if (status !== 200) {
         reason = 'http';
       } else if (!body || !/^text\/html\s*(;|$)/i.test(headers.get('content-type') ?? '')) {
