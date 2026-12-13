@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 import { fixture } from '../../apps/web/src/lib/demo';
-import { services, type Snapshot, type State } from '../../packages/contracts';
+import {
+  services,
+  type History,
+  type Notice,
+  type Snapshot,
+  type State,
+} from '../../packages/contracts';
 
 // Vite's SPA fallback would otherwise mask missing files in the Amplify ZIP.
 test('the build contains a static entry point for every service', async () => {
@@ -111,5 +117,67 @@ test('web service deep links omit game metrics and unrelated notices', async ({ 
   await expect(page.getByRole('combobox', { name: 'Metric' })).toHaveCount(0);
   await expect(page.getByText('Survival — Operational')).toHaveCount(0);
   expect(monitor.requests.some((path) => path.startsWith('metrics/'))).toBe(false);
+  expect(monitor.errors).toEqual([]);
+});
+
+// Supply the same rendered document that Amplify proxies, keeping all data local.
+async function serverPage(page: Page) {
+  const { renderPage } = await import('../../apps/web/src/server');
+  const template = await readFile('apps/web/build/index.html', 'utf8');
+  await page.route(/\/(?:services\/[^/]+\/)?$/, async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback();
+    const path = new URL(route.request().url()).pathname;
+    const selected = services.find((s) => path === '/services/' + s.id + '/');
+    const data = {
+      now: Date.now(),
+      snapshot: fixture('status') as Snapshot,
+      history: fixture('history') as History,
+      events: fixture('incidents') as Notice[],
+      planned: [],
+    };
+    await route.fulfill({ contentType: 'text/html', body: renderPage(template, data, selected) });
+  });
+}
+
+test('the overview and detail pages show current health without JavaScript', async ({ browser }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  await serverPage(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'All systems operational' })).toBeVisible();
+  await expect(page.locator('.l4c-state')).toHaveCount(services.length);
+  await expect(page.getByText('24 online')).toBeVisible();
+  await expect(page.getByText(/Updated .* UTC/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Refresh' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Toggle color theme' })).toBeHidden();
+  await page.screenshot({ path: 'test-results/no-script.png', fullPage: true });
+  await page.getByRole('link', { name: /Survival/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Survival');
+  await expect(page.locator('.l4c-state')).toHaveText('Operational');
+  await expect(page.getByText(/12 players/)).toBeVisible();
+  await expect(page.getByText(/Loading/)).toHaveCount(0);
+  await page.close();
+});
+
+test('hydration keeps the server heading and refresh still updates the dashboard', async ({ page }) => {
+  const monitor = await mockMonitor(page);
+  await serverPage(page);
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') monitor.errors.push(msg.text());
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem('theme', 'light');
+    new MutationObserver(() => {
+      if (document.querySelector('h1')?.textContent?.includes('Checking'))
+        throw new Error('Loading flash');
+    }).observe(document, { childList: true, subtree: true, characterData: true });
+  });
+  await page.goto('/');
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  await expect(refresh).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'All systems operational' })).toBeVisible();
+  expect(monitor.requests).toEqual([]);
+  monitor.state = 'offline';
+  await refresh.click();
+  await expect(page.getByRole('heading', { name: 'Network outage' })).toBeVisible();
   expect(monitor.errors).toEqual([]);
 });

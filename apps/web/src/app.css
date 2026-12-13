@@ -6,3 +6,10 @@
     gap: 4px;
   }
 }
+
+@media (scripting: none) {
+  .l4c-header button,
+  .l4c-scrub input {
+    display: none;
+  }
+}

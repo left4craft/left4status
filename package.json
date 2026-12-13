@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "pnpm --dir apps/web dev",
     "build": "pnpm --dir apps/web build",
-    "bundle": "node scripts/bundle.mjs",
+    "bundle": "pnpm build && node scripts/bundle.mjs",
     "check": "tsc --noEmit && pnpm --dir apps/web check",
     "test": "vitest run tests/unit",
     "e2e": "playwright test",

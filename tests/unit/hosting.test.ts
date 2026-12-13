@@ -14,7 +14,15 @@ test('classic Amplify receives a configured ZIP and the workflow checks the fina
       writeFileSync(join(web, path), 'example');
     const zip = resolve('scripts/console-zip.mjs');
     expect(spawnSync('node', [zip], { cwd }).status).not.toBe(0);
-    execFileSync('node', [resolve('scripts/configure-site.mjs'), api], { cwd });
+    const output = execFileSync('node', [resolve('scripts/configure-site.mjs'), api], {
+      cwd,
+      encoding: 'utf8',
+    });
+    expect(JSON.parse(output.slice(output.indexOf('[')))).toEqual([
+      { source: '/', status: '200', target: api + 'pages' },
+      { source: '/index.html', status: '200', target: api + 'pages' },
+      { source: '/services/<*>', status: '200', target: api + 'pages/services/<*>' },
+    ]);
     execFileSync('node', [zip], { cwd });
     const archive = join(cwd, 'build/left4status-console.zip');
     expect(

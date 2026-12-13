@@ -56,11 +56,10 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: pnpm exec vitest run apps/backend/tests
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm bundle
       - run: sam validate --lint --template-file infrastructure/template.yaml
       - run: sam validate --lint --template-file infrastructure/bootstrap.yaml
-      - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         with:

@@ -7,3 +7,12 @@ if (
 )
   throw new Error('Unexpected Lambda URL');
 await writeFile('apps/web/build/status-config.json', JSON.stringify({ api: url.origin + '/' }));
+
+// Classic Amplify app-level rewrites are managed once by the owner in the console.
+const rewrites = [
+  { source: '/', status: '200', target: url.origin + '/pages' },
+  { source: '/index.html', status: '200', target: url.origin + '/pages' },
+  { source: '/services/<*>', status: '200', target: url.origin + '/pages/services/<*>' },
+];
+console.log('Amplify Hosting page rewrites');
+console.log(JSON.stringify(rewrites, null, 2));

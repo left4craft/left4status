@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { freshness, read, type History, type Notice, type Snapshot } from './data';
+import { freshness, read, type InitialData, type History, type Notice, type Snapshot } from './data';
 
-export function useMonitor() {
-  const [snapshot, setSnapshot] = useState<Snapshot>();
+export function useMonitor(initial?: InitialData) {
+  const [snapshot, setSnapshot] = useState<Snapshot | undefined>(initial?.snapshot);
   const [failed, setFailed] = useState(false);
-  const [history, setHistory] = useState<History>({});
-  const [events, setEvents] = useState<Notice[]>();
-  const [planned, setPlanned] = useState<Notice[]>([]);
-  const [auxiliaryError, setAuxiliaryError] = useState(false);
-  const [busy, setBusy] = useState(true);
-  const [now, setNow] = useState(Date.now);
+  const [history, setHistory] = useState<History>(initial?.history ?? {});
+  const [events, setEvents] = useState<Notice[] | undefined>(initial?.events);
+  const [planned, setPlanned] = useState<Notice[]>(initial?.planned ?? []);
+  const incomplete = !!initial && (!initial.history || !initial.events || !initial.planned);
+  const [auxiliaryError, setAuxiliaryError] = useState(incomplete);
+  const [busy, setBusy] = useState(!initial);
+  const [now, setNow] = useState(initial?.now ?? Date.now);
   const [refresh, setRefresh] = useState(0);
-  const historyTime = useRef(0);
+  const historyTime = useRef(initial?.history ? initial.now : 0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,7 +59,11 @@ export function useMonitor() {
       setNow(Date.now());
       void update();
     }
-    void update(true);
+    // Fresh server data already covers this poll. Recheck the clock on hydration
+    // so time spent in a cache or in transit does not extend freshness.
+    const mounted = Date.now();
+    setNow(mounted);
+    if (!initial || refresh || incomplete || mounted - initial.snapshot.at >= 60000) void update(true);
     const timer = window.setInterval(poll, 60000);
     document.addEventListener('visibilitychange', poll);
     return () => {
@@ -66,13 +71,16 @@ export function useMonitor() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', poll);
     };
-  }, [refresh]);
+  }, [initial, incomplete, refresh]);
 
   const at = snapshot?.at ?? 0;
   // Expire stale readings even between polls or when a refresh is still in flight.
   useEffect(() => {
-    const remaining = at + freshness - now;
-    if (remaining <= 0) return;
+    const remaining = at + freshness - Date.now();
+    if (remaining <= 0) {
+      if (at && now - at < freshness) setNow(Date.now());
+      return;
+    }
     const timer = window.setTimeout(() => setNow(Date.now()), remaining);
     return () => window.clearTimeout(timer);
   }, [at, now]);

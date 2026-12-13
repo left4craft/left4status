@@ -12,8 +12,8 @@ import {
   StatusWindow,
   type MonitorReading,
 } from '@left4craft/ui';
-import { ArrowLeft } from 'lucide-react';
-import { services, when, type Notice, type Service } from './data';
+import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react';
+import { services, when, utc, type InitialData, type Notice, type Service } from './data';
 import { Metrics } from './Metrics';
 import { useMonitor } from './useMonitor';
 
@@ -31,9 +31,18 @@ function Updated({ at, loaded }: { at: number; loaded: boolean }) {
   return age < 5 ? 'Updated just now' : `Updated ${age}s ago`;
 }
 
-export function Dashboard({ selected }: { selected?: Service }) {
+export function Dashboard({
+  selected,
+  initial,
+  interactive,
+}: {
+  selected?: Service;
+  initial?: InitialData;
+  interactive: boolean;
+}) {
+  const formatTime = interactive ? when : utc;
   const { readings, at, now, loaded, history, planned, events, busy, onRefresh, auxiliaryError } =
-    useMonitor();
+    useMonitor(initial);
   const mode = !loaded ? 'loading' : readings ? 'ready' : 'stale';
   const rows = (selected ? [selected] : services).map((service) => {
     const reading: MonitorReading = readings?.find((r) => r.id === service.id) ?? {
@@ -63,15 +72,33 @@ export function Dashboard({ selected }: { selected?: Service }) {
           serviceName={selected?.name}
           readings={rows.map(({ reading }) => reading)}
         />
-        <RefreshBar busy={busy} onRefresh={onRefresh}>
-          <Updated at={at} loaded={loaded} />
-        </RefreshBar>
+        {interactive ? (
+          <RefreshBar busy={busy} onRefresh={onRefresh}>
+            <Updated at={at} loaded={loaded} />
+          </RefreshBar>
+        ) : (
+          <div className="l4c-refresh">
+            <span>
+              <Clock3 size={16} />
+              {at ? 'Updated ' + utc(at) : 'Waiting for monitor'}
+            </span>
+            <a href={selected ? `/services/${selected.id}/` : '/'}>
+              <RefreshCw size={15} aria-hidden />
+              Refresh
+            </a>
+          </div>
+        )}
       </div>
       {auxiliaryError && (
         <Callout tone="warning">Some history or notices could not be refreshed.</Callout>
       )}
       {planned.filter(relevant).map((notice) => (
-        <StatusWindow key={notice.start} notice={notice} formatTime={when} serviceName={serviceName} />
+        <StatusWindow
+          key={notice.start}
+          notice={notice}
+          formatTime={formatTime}
+          serviceName={serviceName}
+        />
       ))}
       {groups.map(({ title, members }) => (
         <ServiceGroup key={title} title={title}>
@@ -93,14 +120,14 @@ export function Dashboard({ selected }: { selected?: Service }) {
           ))}
         </ServiceGroup>
       ))}
-      {selected && selected.type !== 'web' && (
+      {interactive && selected && selected.type !== 'web' && (
         <Metrics id={selected.id} proxy={selected.type === 'proxy'} />
       )}
       <Panel id="incidents">
         <h2>Recent activity</h2>
         <ActivityList
           notices={events?.filter(relevant).slice(0, 6) ?? []}
-          formatTime={when}
+          formatTime={formatTime}
           serviceName={serviceName}
           empty={
             events

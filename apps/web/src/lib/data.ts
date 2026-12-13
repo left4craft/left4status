@@ -1,11 +1,24 @@
+/// <reference types="vite/client" />
 export { freshness, services } from '../../../../config/services';
-export type { History, Notice, Point, Service, Snapshot } from '../../../../packages/contracts';
-export const demo = import.meta.env.DEV && !import.meta.env.VITE_API_URL;
+import type { History, Notice, Snapshot } from '../../../../packages/contracts';
+export type { History, Notice, Snapshot };
+export type { Point, Service } from '../../../../packages/contracts';
+
+export type InitialData = {
+  now: number;
+  snapshot: Snapshot;
+  history?: History;
+  events?: Notice[];
+  planned?: Notice[];
+};
+
+export const utc = (at: number) => new Date(at).toISOString().slice(0, 19).replace('T', ' ') + ' UTC';
+export const demo = import.meta.env?.DEV && !import.meta.env.VITE_API_URL;
 export const when = (at: number) =>
   new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 let configured: Promise<string> | undefined;
 async function apiUrl() {
-  if (import.meta.env.DEV) return import.meta.env.VITE_API_URL;
+  if (import.meta.env?.DEV) return import.meta.env.VITE_API_URL;
   const response = await fetch('/status-config.json', {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),

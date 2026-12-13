@@ -10,11 +10,25 @@ export const table = process.env.TABLE!;
 export const metrics = process.env.METRICS!;
 export const incidents = process.env.INCIDENTS!;
 export const key = (pk: string, sk = 'current') => ({ pk, sk });
-export async function get<T>(pk: string, sk = 'current', TableName = table): Promise<T | undefined> {
-  return (await db.send(new GetCommand({ TableName, Key: key(pk, sk), ConsistentRead: true }))).Item
-    ?.value;
+export async function get<T>(
+  pk: string,
+  sk = 'current',
+  TableName = table,
+  signal?: AbortSignal,
+): Promise<T | undefined> {
+  return (
+    await db.send(new GetCommand({ TableName, Key: key(pk, sk), ConsistentRead: true }), {
+      abortSignal: signal,
+    })
+  ).Item?.value;
 }
-export async function query<T>(TableName: string, pk: string, from = '', limit = 1000) {
+export async function query<T>(
+  TableName: string,
+  pk: string,
+  from = '',
+  limit = 1000,
+  signal?: AbortSignal,
+) {
   const result: T[] = [];
   let cursor: Record<string, unknown> | undefined;
   do {
@@ -27,6 +41,7 @@ export async function query<T>(TableName: string, pk: string, from = '', limit =
         ScanIndexForward: false,
         Limit: limit - result.length,
       }),
+      { abortSignal: signal },
     );
     for (const item of page.Items ?? []) result.push(item.value);
     cursor = page.LastEvaluatedKey;
