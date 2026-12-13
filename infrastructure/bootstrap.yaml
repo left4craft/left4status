@@ -137,26 +137,18 @@ Resources:
                 Resource: !Sub 'arn:${AWS::Partition}:scheduler:${AWS::Region}:${AWS::AccountId}:schedule/default/left4status-v3-monitor'
   AmplifyDeployPolicy:
     Type: AWS::IAM::Policy
-    Metadata:
-      # The bundled cfn-lint IAM catalog predates the amplifygen3 service prefix.
-      # Check these actions against the AWS Amplify Gen 3 service authorization reference.
-      cfn-lint:
-        config:
-          ignore_checks: [W3037]
     Properties:
       Roles: [!Ref Deploy]
       PolicyName: AmplifyDeploy
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
-              - Effect: Allow
-                Action: [amplifygen3:GetApp, amplifygen3:GetEnvironment, amplifygen3:GetDeployment, amplifygen3:ListEnvironments, amplifygen3:ListDeploymentsForEnvironment, amplifygen3:ListDeploymentsForApp, amplifygen3:CreateDeployment, amplifygen3:ListAliases, amplifygen3:GetAlias, amplifygen3:ListDomainAssociationsForApp, amplifygen3:GetDomainAssociation]
-                Resource:
-                  - !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/left4status'
-                  - !Sub 'arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/left4status/*'
-              - Effect: Allow
-                Action: [amplifygen3:CreateSourceUpload, amplifygen3:GetSourceUpload, amplifygen3:DeleteSourceUpload]
-                Resource: '*'
+          - Effect: Allow
+            Action: [amplify:CreateDeployment, amplify:StartDeployment]
+            Resource: !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/d34l46zfs2w4cr/branches/main'
+          - Effect: Allow
+            Action: amplify:GetJob
+            Resource: !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/d34l46zfs2w4cr/branches/main/jobs/*'
 Outputs:
   ServerLogWriterArn:
     Value: !Ref ServerLogWriter

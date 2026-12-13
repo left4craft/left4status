@@ -92,14 +92,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Ensure the AWS CLI includes Amplify Gen 3
-        run: |
-          if ! aws amplifygen3 help >/dev/null 2>&1; then
-            curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o "$RUNNER_TEMP/awscli.zip"
-            unzip -q "$RUNNER_TEMP/awscli.zip" -d "$RUNNER_TEMP"
-            "$RUNNER_TEMP/aws/install" -i "$RUNNER_TEMP/cli" -b "$RUNNER_TEMP/bin"
-            echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-          fi
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE }}
@@ -110,3 +102,10 @@ jobs:
           RUNTIME_BOUNDARY: ${{ vars.RUNTIME_BOUNDARY }}
           ENABLE_ALERTS: ${{ vars.ENABLE_ALERTS || 'false' }}
         run: bash scripts/deploy.sh
+      - name: Keep the configured ZIP for manual recovery
+        if: always() && hashFiles('build/left4status-console.zip') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Left4Status-hosting
+          path: build/left4status-console.zip
+          retention-days: 7
