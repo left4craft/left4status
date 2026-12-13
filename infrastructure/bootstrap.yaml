@@ -145,7 +145,10 @@ Resources:
         Statement:
           - Effect: Allow
             Action: [amplify:CreateDeployment, amplify:StartDeployment]
-            Resource: !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/d34l46zfs2w4cr/branches/main'
+            # Amplify also checks the deployment resource below the branch.
+            Resource:
+              - !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/d34l46zfs2w4cr/branches/main'
+              - !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/d34l46zfs2w4cr/branches/main/deployments/*'
           - Effect: Allow
             Action: amplify:GetJob
             Resource: !Sub 'arn:${AWS::Partition}:amplify:${AWS::Region}:${AWS::AccountId}:apps/d34l46zfs2w4cr/branches/main/jobs/*'
