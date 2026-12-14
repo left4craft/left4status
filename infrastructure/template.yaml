@@ -223,8 +223,8 @@ Resources:
             "title":"Paper milliseconds per tick","region":"${AWS::Region}","period":60,"stat":"Maximum",
             "metrics":[["Left4Status","MSPT","Server","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
           {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{
-            "title":"Plugin readiness (1 ready, 0 unready, gap if silent)","region":"${AWS::Region}","period":60,"stat":"Minimum",
-            "metrics":[["Left4Status","Ready","Server","proxy"],[".",".",".","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"]]}},
+            "title":"Service readiness (1 ready, 0 unready, gap if silent)","region":"${AWS::Region}","period":60,"stat":"Minimum",
+            "metrics":[["Left4Status","Ready","Server","proxy"],[".",".",".","hub"],[".",".",".","survival"],[".",".",".","creative"],[".",".",".","partygames"],[".",".",".","left4bot"]]}},
           {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{
             "title":"Monitor runs and errors","region":"${AWS::Region}","period":60,"stat":"Sum",
             "metrics":[["AWS/Lambda","Invocations","FunctionName","${Monitor}"],[".","Errors",".","."]]}}

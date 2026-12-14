@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { handle } from 'hono/aws-lambda';
+import { isMinecraft } from '../../../config/services';
 import {
   date,
   DAY,
@@ -53,7 +54,7 @@ app.get('/v1/history', async (c) => {
 app.get('/v1/metrics/:id', async (c) => {
   const id = c.req.param('id');
   const days = Number(c.req.query('days') ?? 1);
-  if (![1, 7, 30, 90].includes(days) || !services.some((s) => s.id === id && s.type !== 'web'))
+  if (![1, 7, 30, 90].includes(days) || !services.some((s) => s.id === id && isMinecraft(s)))
     return c.body(null, 400);
   const start = Date.now() - DAY * days;
   const chunks = await query<Point[]>(

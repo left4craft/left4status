@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-export { freshness, services } from '../../../../config/services';
+export { freshness, isMinecraft, services } from '../../../../config/services';
 import type { History, Notice, Snapshot } from '../../../../packages/contracts';
 export type { History, Notice, Snapshot };
 export type { Point, Service } from '../../../../packages/contracts';

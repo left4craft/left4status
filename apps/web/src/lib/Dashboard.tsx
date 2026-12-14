@@ -13,7 +13,7 @@ import {
   type MonitorReading,
 } from '@left4craft/ui';
 import { ArrowLeft, Clock3, RefreshCw } from 'lucide-react';
-import { services, utc, type InitialData, type Notice, type Service } from './data';
+import { isMinecraft, services, utc, type InitialData, type Notice, type Service } from './data';
 import { Metrics } from './Metrics';
 import { useMonitor } from './useMonitor';
 
@@ -55,8 +55,9 @@ export function Dashboard({
   const groups = selected
     ? [{ title: 'Availability', members: rows }]
     : [
-        { title: 'Minecraft', members: rows.filter(({ service }) => service.type !== 'web') },
+        { title: 'Minecraft', members: rows.filter(({ service }) => isMinecraft(service)) },
         { title: 'Websites', members: rows.filter(({ service }) => service.type === 'web') },
+        { title: 'Discord', members: rows.filter(({ service }) => service.type === 'bot') },
       ];
   const relevant = (notice: Notice) => !selected || notice.ids.includes(selected.id);
   return (
@@ -107,7 +108,7 @@ export function Dashboard({
               reason={reading.reason}
               href={selected ? service.url : `/services/${service.id}/`}
               external={!!selected}
-              players={service.type === 'web' ? undefined : (reading.players ?? null)}
+              players={isMinecraft(service) ? (reading.players ?? null) : undefined}
               tps={service.type === 'paper' ? (reading.tps ?? null) : undefined}
               mspt={selected && service.type === 'paper' ? (reading.mspt ?? null) : undefined}
               days={history[service.id] ?? []}
@@ -116,7 +117,7 @@ export function Dashboard({
           ))}
         </ServiceGroup>
       ))}
-      {selected && selected.type !== 'web' && (
+      {selected && isMinecraft(selected) && (
         <Metrics id={selected.id} proxy={selected.type === 'proxy'} />
       )}
       <Panel id="incidents">

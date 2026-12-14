@@ -15,12 +15,18 @@ test('collect only the mapped game log files, without filtering their contents',
       encoding: 'utf-8',
     },
   ]);
-  for (const bad of [[], ['hub=*'], ['website=' + uuid], ['hub=' + uuid, 'proxy=' + uuid]])
+  for (const bad of [
+    [],
+    ['hub=*'],
+    ['website=' + uuid],
+    ['left4bot=' + uuid],
+    ['hub=' + uuid, 'proxy=' + uuid],
+  ])
     expect(() => agentConfig(bad)).toThrow();
   expect(() => agentConfig(['hub=' + uuid], '/data/*')).toThrow();
 });
 
-test('dashboard JSON covers exactly the registered servers for each game metric', () => {
+test('dashboard includes the bot only in readiness metrics', () => {
   const template = readFileSync('infrastructure/template.yaml', 'utf8');
   const body = template.split('DashboardBody: !Sub |')[1].split('\nOutputs:')[0];
   const dashboard = JSON.parse(body);
@@ -31,7 +37,12 @@ test('dashboard JSON covers exactly the registered servers for each game metric'
     const ids = widget.properties.metrics.map((m: string[]) => m[3]);
     expect(ids).toEqual(
       services
-        .filter((s) => s.type === 'paper' || (s.type === 'proxy' && !['TPS', 'MSPT'].includes(name)))
+        .filter(
+          (s) =>
+            s.type === 'paper' ||
+            (s.type === 'proxy' && !['TPS', 'MSPT'].includes(name)) ||
+            (s.type === 'bot' && name === 'Ready'),
+        )
         .map((s) => s.id),
     );
   }

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 import { receiver, verify } from '../../apps/backend/src/ingest';
 import { statusReply } from '../../apps/backend/src/ping';
@@ -50,6 +50,42 @@ test('only valid fresh, signed, increasing heartbeats are accepted', async () =>
   expect(await post()).toBe(204);
   expect(await post()).toBe(409);
 });
+test('Left4Bot uses a dedicated key and accepts only signed readiness reports', async () => {
+  const read = vi.fn(async (name: string) => (name === 'plugins/left4bot' ? 'bot-key' : 'game-key'));
+  const store = vi.fn(async () => {});
+  const emit = vi.fn();
+  const app = receiver(read, store, emit);
+  const sample = { version: 1, server: 'left4bot', state: 'ready', timestamp: Date.now() };
+  async function post(extra = {}, key = 'bot-key') {
+    const body = JSON.stringify({ ...sample, ...extra });
+    const res = await app.request('/v1/heartbeat', {
+      method: 'POST',
+      body,
+      headers: { 'X-Left4Status-Signature': createHmac('sha256', key).update(body).digest('hex') },
+    });
+    return res.status;
+  }
+  expect(await post({}, 'game-key')).toBe(403);
+  expect(await post({ server: 'hub' })).toBe(400);
+  for (const extra of [
+    { timestamp: sample.timestamp - 61000 },
+    { state: 'invalid' },
+    { players: 0 },
+    { tps: 20 },
+    { mspt: 4 },
+    { heapPercent: 7 },
+    { backends: {} },
+    { token: 'private' },
+  ])
+    expect(await post(extra)).toBe(400);
+  expect(store).not.toHaveBeenCalled();
+  expect(emit).not.toHaveBeenCalled();
+  expect(await post()).toBe(204);
+  expect(read).toHaveBeenCalledWith('plugins/left4bot');
+  expect(store).toHaveBeenCalledWith(sample, expect.any(Number));
+  expect(emit).toHaveBeenCalledWith(sample, expect.any(Number));
+});
+
 test('Minecraft status response can arrive in fragments', () => {
   const body = Buffer.from(JSON.stringify({ description: 'Left4Craft', version: { name: 'Velocity' } }));
   const packet = Buffer.concat([Buffer.from([body.length + 2, 0, body.length]), body]);

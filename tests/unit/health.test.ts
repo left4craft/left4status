@@ -86,6 +86,47 @@ test('one failed ping does not notify, continued outage sends one change', () =>
   expect(changes(down, sample({ previous: down, publicUp: false }))).toEqual([]);
 });
 
+test('bot silence only counts after enrollment and recovery needs distinct ready heartbeats', () => {
+  let previous: Evaluation | undefined;
+  let beat: Reading | undefined;
+  function step(state?: Reading['state'], maintenance = false) {
+    const time = (previous?.at ?? at) + 60000;
+    if (state) beat = { version: 1, server: 'left4bot', timestamp: time, received: time, state };
+    const next = evaluate({
+      at: time,
+      previous,
+      beats: { left4bot: beat },
+      checks: {},
+      notices: maintenance
+        ? [{ kind: 'maintenance', ids: ['left4bot'], start: time, title: 'Upgrade' }]
+        : [],
+    });
+    const bot = next.services.find((s) => s.id === 'left4bot')!;
+    expect(bot.buffer).toEqual([]);
+    const events = changes(previous, next).map((s) => s.id);
+    previous = next;
+    return [bot.state, bot.reason, events];
+  }
+  expect(step()).toEqual(['unknown', 'Heartbeat missing', []]);
+  expect(step()).toEqual(['unknown', 'Heartbeat missing', []]);
+  expect(step('ready')).toEqual(['online', 'Operational', []]);
+  expect(step()).toEqual(['online', 'Operational', []]);
+  expect(step()).toEqual(['unknown', 'Confirming connectivity', []]);
+  expect(step()).toEqual(['offline', 'Heartbeat missing', ['left4bot']]);
+  expect(step()).toEqual(['offline', 'Heartbeat missing', []]);
+  expect(step('ready')).toEqual(['offline', 'Waiting for recovery', []]);
+  expect(step()).toEqual(['offline', 'Waiting for recovery', []]);
+  expect(step('ready')).toEqual(['online', 'Operational', ['left4bot']]);
+  expect(step('stalled')).toEqual(['unknown', 'Confirming connectivity', []]);
+  expect(step('ready')).toEqual(['online', 'Operational', []]);
+  expect(step('stalled')).toEqual(['unknown', 'Confirming connectivity', []]);
+  expect(step('stalled')).toEqual(['offline', 'Disconnected from Discord', ['left4bot']]);
+  expect(step('stopped')).toEqual(['offline', 'Bot stopped', []]);
+  expect(step('starting')).toEqual(['unknown', 'Starting up', []]);
+  expect(step('ready')).toEqual(['offline', 'Waiting for recovery', []]);
+  expect(step('ready', true)).toEqual(['maintenance', 'Upgrade', ['left4bot']]);
+});
+
 test('web incidents require confirmed failures and recoveries, even across blocked probes', () => {
   let previous: Evaluation | undefined;
   const step = (website?: boolean | 'blocked') => {

@@ -7,7 +7,8 @@ export type WebService = {
   type: 'web';
   url: string;
 } & ({ id: 'website' | 'wiki' | 'downloads'; title: string } | { id: 'links'; redirectTo: string });
-export type Service = WebService | { id: string; name: string; type: 'proxy' | 'paper'; url?: never };
+export type Service =
+  WebService | { id: string; name: string; type: 'proxy' | 'paper' | 'bot'; url?: never };
 export type State = 'online' | 'degraded' | 'severe' | 'offline' | 'unknown' | 'maintenance';
 export type Status = {
   id: string;
@@ -59,6 +60,11 @@ export const heartbeat = base
   .strict()
   .superRefine((b, ctx) => {
     const svc = services.find((s) => s.id === b.server);
+    if (svc?.type === 'bot') {
+      if ([b.heapPercent, b.players, b.tps, b.mspt, b.backends].some((v) => v !== undefined))
+        ctx.addIssue({ code: 'custom', message: 'Bot heartbeats only report readiness' });
+      return;
+    }
     if (
       !svc ||
       svc.type === 'web' ||

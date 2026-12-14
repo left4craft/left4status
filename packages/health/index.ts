@@ -16,6 +16,7 @@ export type Evaluated = Status & {
   good: number;
   reported?: State;
   startingAt?: number;
+  botAt?: number;
   webAt?: number;
   manual?: boolean;
   buffer: Point[];
@@ -42,19 +43,29 @@ export function evaluate({ at, beats, checks, web, previous, notices }: Input): 
       );
       if (s.type === 'web') return evaluateWeb(s.id, at, web, old, manual);
       const last = recent ? old : undefined;
+      const bot = s.type === 'bot';
       const beat = fresh(beats[s.id], at);
       const ready = beat?.state === 'ready';
-      const reachable =
-        s.type === 'paper'
-          ? proxy?.state === 'ready'
-            ? proxy.backends?.[s.id]
-            : undefined
-          : checks[s.id];
       const startingAt = beat?.state === 'starting' ? (last?.startingAt ?? at) : undefined;
       const starting = startingAt !== undefined && at - startingAt < 90000;
-      const fail =
-        (!starting && reachable === false) || beat?.state === 'stopped' || beat?.state === 'stalled';
-      const failures = fail ? (last?.failures ?? 0) + 1 : 0;
+      // There is no external probe for Discord. Only count silence after the first signed sample.
+      const botAt = bot ? (beats[s.id]?.timestamp ?? old?.botAt) : undefined;
+      let failure: string | undefined;
+      if (beat?.state === 'stopped') failure = bot ? 'Bot stopped' : 'Server stopped';
+      else if (beat?.state === 'stalled')
+        failure = bot ? 'Disconnected from Discord' : 'Game thread stalled';
+      else if (bot) {
+        if (!beat && botAt !== undefined) failure = 'Heartbeat missing';
+      } else {
+        const reachable =
+          s.type === 'proxy'
+            ? checks[s.id]
+            : proxy?.state === 'ready'
+              ? proxy.backends?.[s.id]
+              : undefined;
+        if (!starting && reachable === false) failure = 'Unreachable';
+      }
+      const failures = failure ? (last?.failures ?? 0) + 1 : 0;
       const tps = ready ? beat.tps : undefined;
       const slow = tps !== undefined && tps < 18 ? (last?.slow ?? 0) + 1 : 0;
       const critical = tps !== undefined && tps < 15 ? (last?.critical ?? 0) + 1 : 0;
@@ -63,15 +74,10 @@ export function evaluate({ at, beats, checks, web, previous, notices }: Input): 
       if (manual) {
         state = manual.kind === 'maintenance' ? 'maintenance' : 'offline';
         reason = manual.title;
-      } else if (failures >= 2) {
+      } else if (failure && failures >= 2) {
         state = 'offline';
-        reason =
-          beat?.state === 'stalled'
-            ? 'Game thread stalled'
-            : beat?.state === 'stopped'
-              ? 'Server stopped'
-              : 'Unreachable';
-      } else if (fail) {
+        reason = failure;
+      } else if (failure) {
         state = last?.state === 'offline' ? 'offline' : 'unknown';
         reason = 'Confirming connectivity';
       } else if (!ready) {
@@ -88,8 +94,11 @@ export function evaluate({ at, beats, checks, web, previous, notices }: Input): 
         state = 'degraded';
         reason = 'Slow ticks';
       }
-      const good = state === 'online' && slow === 0 ? (last?.good ?? 0) + 1 : 0;
-      const recovering = last?.state;
+      // One ready heartbeat can remain fresh for two polls. It cannot confirm a bot recovery twice.
+      const repeated = bot && botAt === last?.botAt;
+      const good = state === 'online' && slow === 0 ? (last?.good ?? 0) + (repeated ? 0 : 1) : 0;
+      // A startup sample or a skipped poll must not clear a confirmed Discord outage.
+      const recovering = bot ? old?.reported : last?.state;
       if (
         recovering &&
         state === 'online' &&
@@ -101,14 +110,16 @@ export function evaluate({ at, beats, checks, web, previous, notices }: Input): 
       }
       const buffer =
         last?.buffer.filter((p) => Math.floor(p[0] / 300000) === Math.floor(at / 300000)) ?? [];
-      if (ready) buffer.push([at, beat.players ?? null, tps ?? null, beat.mspt ?? null]);
+      if (ready && !bot) buffer.push([at, beat.players ?? null, tps ?? null, beat.mspt ?? null]);
       // Keep unconfirmed observations out of the incident stream.
-      const reported = !manual && failures === 1 ? old?.reported : state;
+      const unconfirmed = failures === 1 || (bot && state === 'unknown');
+      const reported = !manual && unconfirmed ? old?.reported : state;
       return {
         id: s.id,
         state,
         reported,
         startingAt,
+        botAt,
         reason,
         since: old?.state === state ? old.since : at,
         failures,
@@ -116,7 +127,7 @@ export function evaluate({ at, beats, checks, web, previous, notices }: Input): 
         critical,
         good,
         buffer,
-        ...(ready ? { players: beat.players, tps, mspt: beat.mspt } : {}),
+        ...(ready && !bot ? { players: beat.players, tps, mspt: beat.mspt } : {}),
       };
     }),
   };

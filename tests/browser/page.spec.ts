@@ -108,6 +108,20 @@ test('health controls the landscape and stale data hides player counts', async (
   expect(monitor.errors).toEqual([]);
 });
 
+test('Left4Bot has a Discord service page with availability and no game metrics', async ({ page }) => {
+  const monitor = await mockMonitor(page);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Discord' })).toBeVisible();
+  await page.getByRole('link', { name: 'Left4Bot' }).click();
+  await expect(page).toHaveURL(/\/services\/left4bot\/$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Left4Bot');
+  await expect(page.getByRole('slider', { name: /Left4Bot daily availability/ })).toBeVisible();
+  await expect(page.locator('.l4c-state')).toHaveText('Operational');
+  await expect(page.locator('.l4c-service small, .l4c-plot')).toHaveCount(0);
+  expect(monitor.requests.some((path) => path.startsWith('metrics/'))).toBe(false);
+  expect(monitor.errors).toEqual([]);
+});
+
 test('web service deep links omit game metrics and unrelated notices', async ({ page }) => {
   const monitor = await mockMonitor(page);
   await page.goto('/services/wiki/');

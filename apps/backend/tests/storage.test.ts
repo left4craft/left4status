@@ -38,16 +38,13 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
   let time = Math.floor(Date.now() / 300000) * 300000;
   vi.spyOn(Date, 'now').mockImplementation(() => time);
   const ingest = receiver(async () => 'local-test');
-  async function heartbeat(state: string) {
+  async function heartbeat(state: string, server = 'hub') {
     const body = JSON.stringify({
-      server: 'hub',
+      server,
       state,
       version: 1,
       timestamp: time,
-      players: 1,
-      tps: 20,
-      mspt: 11,
-      heapPercent: 75,
+      ...(server === 'hub' && { players: 1, tps: 20, mspt: 11, heapPercent: 75 }),
     });
     const res = await ingest.request('/v1/heartbeat', {
       method: 'POST',
@@ -83,6 +80,10 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
       expect(await report()).toBe(409);
       expect(await heartbeat(i < 5 ? 'ready' : 'stopped')).toBe(204);
       expect(await heartbeat('ready')).toBe(409);
+      if (i < 4) {
+        expect(await heartbeat('ready', 'left4bot')).toBe(204);
+        expect(await heartbeat('ready', 'left4bot')).toBe(409);
+      }
       await handler();
       await handler();
       if (i === 0) {
@@ -103,10 +104,15 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
     expect((await read('services/wiki')).service.state).toBe('unknown');
     expect((await read('services/links')).service.state).toBe('online');
     expect((await read('services/downloads')).service.state).toBe('online');
+    const bot = (await read('services/left4bot')).service;
+    expect(bot).toMatchObject({ state: 'offline', reason: 'Heartbeat missing' });
+    expect(Object.keys(bot).sort()).toEqual(['id', 'reason', 'since', 'state']);
+    expect((await app.request('/v1/metrics/left4bot')).status).toBe(400);
     expect((await read('status')).services.length).toBeGreaterThan(4);
-    expect((await read('incidents'))[0].ids).toContain('hub');
+    expect((await read('incidents'))[0].ids).toEqual(['hub', 'left4bot']);
     expect((await read('metrics/hub'))[0].slice(1)).toEqual([1, 20, 11]);
     const history = await read('history');
+    expect(history.left4bot[0].counts.offline).toBe(1);
     expect(
       history.hub.reduce(
         (sum: number, d: { counts: { online: number } }) => sum + (d.counts.online ?? 0),
