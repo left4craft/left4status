@@ -39,13 +39,17 @@ test('overview and deep links reuse public data without caching past the freshne
   expect(response.headers.get('cache-control')).toContain('s-maxage=15');
   const html = await response.text();
   expect(html).toContain('All systems operational');
+  expect(html).toContain('rel="canonical" href="https://status.left4craft.org/"');
   expect(html).toContain('id="status-data"');
   expect(html).not.toContain('Checking services');
   expect(html).not.toContain('static fallback');
   vi.advanceTimersByTime(10000);
   const detail = await app.request('/pages/services/wiki/');
   expect(detail.headers.get('cache-control')).toContain('s-maxage=5');
-  expect(await detail.text()).toContain('<title>Wiki · Left4Craft Status</title>');
+  const detailHtml = await detail.text();
+  expect(detailHtml).toContain('<title>Wiki · Left4Craft Status</title>');
+  expect(detailHtml).toContain('rel="canonical" href="https://status.left4craft.org/services/wiki/"');
+  expect(detailHtml).toMatch(/name="description"\s+content="[^"]*Wiki/);
   expect(await (await app.request('/pages/services/wiki/index.html')).text()).not.toContain(
     'Party Games</',
   );

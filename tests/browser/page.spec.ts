@@ -11,9 +11,15 @@ import {
 
 // Vite's SPA fallback would otherwise mask missing files in the Amplify ZIP.
 test('the build contains a static entry point for every service', async () => {
+  const sitemap = await readFile('apps/web/build/sitemap.xml', 'utf8');
+  expect(sitemap).toContain('<loc>https://status.left4craft.org/</loc>');
   for (const service of services) {
     const html = await readFile(`apps/web/build/services/${service.id}/index.html`, 'utf8');
     expect(html).toMatch(/src="\/_app\/[^"]+\.js"/);
+    const url = `https://status.left4craft.org/services/${service.id}/`;
+    expect(html).toContain(`rel="canonical" href="${url}"`);
+    expect(sitemap).toContain(`<loc>${url}</loc>`);
+    expect(html.match(/name="description"\s+content="([^"]*)"/)?.[1]).toContain(service.name);
   }
 });
 
@@ -46,6 +52,35 @@ async function mockMonitor(page: Page) {
   });
   return data;
 }
+
+test('shared navigation and image links work on desktop and mobile', async ({ page }) => {
+  await mockMonitor(page);
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Main' });
+  await expect(nav.locator('div a')).toHaveText(['Game modes', 'Vote', 'Shop', 'Wiki', 'Discord']);
+  await expect(nav.getByRole('link', { name: 'Play now' })).toHaveAttribute(
+    'href',
+    'https://www.left4craft.org/join',
+  );
+  await expect(nav.locator('img')).toHaveAttribute('draggable', 'false');
+  for (const selector of ['.l4c-brand', '.l4c-service > a']) {
+    const draggable = await page
+      .locator(selector)
+      .first()
+      .evaluate((link) =>
+        link.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true })),
+      );
+    expect(draggable).toBe(false);
+  }
+  await page.setViewportSize({ width: 320, height: 700 });
+  const menu = nav.getByRole('button', { name: 'Menu' });
+  await menu.click();
+  await expect(nav.getByText('Game modes')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(nav.getByText('Game modes')).toBeHidden();
+  expect(await nav.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
 
 test('overview, service history and mobile theme work from the static build', async ({ page }) => {
   const monitor = await mockMonitor(page);
@@ -164,6 +199,10 @@ test('the overview and detail pages show current health without JavaScript', asy
   await expect(page.getByRole('link', { name: 'Refresh' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Toggle color theme' })).toBeHidden();
   await page.screenshot({ path: 'test-results/no-script.png', fullPage: true });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.getByRole('link', { name: 'Game modes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Play now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeHidden();
   await page.getByRole('link', { name: /Survival/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Survival');
   await expect(page.locator('.l4c-state')).toHaveText('Operational');
@@ -243,7 +282,7 @@ for (const [width, path] of [
         await document.fonts.ready;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const elements = document.querySelectorAll(
-          '.l4c-status-hero, .l4c-refresh, .l4c-refresh > :last-child, .l4c-service-group, .l4c-plot, #incidents, .l4c-notice-time, .l4c-footer',
+          '.l4c-header nav > *, .l4c-status-hero, .l4c-refresh, .l4c-refresh > :last-child, .l4c-service-group, .l4c-plot, #incidents, .l4c-notice-time, .l4c-footer',
         );
         return Array.from(elements, (node) => {
           const { x, y, width, height } = node.getBoundingClientRect();

@@ -19,6 +19,8 @@ execFileSync(
     'icons',
     'favicon.ico',
     'logo.png',
+    'robots.txt',
+    'sitemap.xml',
     'status-config.json',
   ],
   {

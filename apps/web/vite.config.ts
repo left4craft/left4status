@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 import { services } from '../../config/services';
+import { canonical, servicePage } from './src/lib/metadata';
 
 export default defineConfig({
   publicDir: 'static',
@@ -50,13 +51,24 @@ export default defineConfig({
       generateBundle(_, bundle) {
         const index = bundle['index.html'];
         if (index?.type !== 'asset') this.error('Missing status index');
-        for (const { id, name } of services) {
+        for (const service of services) {
           this.emitFile({
             type: 'asset',
-            fileName: `services/${id}/index.html`,
-            source: String(index.source).replace('<title>', `<title>${name} · `),
+            fileName: `services/${service.id}/index.html`,
+            source: servicePage(String(index.source), service),
           });
         }
+        const urls = [canonical(), ...services.map(canonical)];
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sitemap.xml',
+          source: [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+            ...urls.map((url) => `  <url><loc>${url}</loc></url>`),
+            '</urlset>',
+          ].join('\n'),
+        });
       },
     },
   ],

@@ -8,6 +8,12 @@ const selected = services.find((service) => service.id === id);
 if (selected) document.title = selected.name + ' · Left4Craft Status';
 
 const root = document.getElementById('root')!;
+// A linked image can start a native URL drag even with draggable="false".
+root.addEventListener('dragstart', (event) => {
+  if (event.target instanceof Element && event.target.closest('img, .l4c-brand, .l4c-service > a')) {
+    event.preventDefault();
+  }
+});
 const seed = document.getElementById('status-data')?.textContent;
 if (seed) {
   const initial: InitialData = JSON.parse(seed);

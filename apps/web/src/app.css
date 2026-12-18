@@ -1,9 +1,38 @@
 @import 'tailwindcss';
 @import '@left4craft/ui/tailwind.css';
 
-@media (max-width: 400px) {
+html {
+  scrollbar-gutter: stable;
+}
+
+img,
+.l4c-brand,
+.l4c-service > a {
+  -webkit-user-drag: none;
+}
+
+.l4c-header .l4c-button {
+  white-space: nowrap;
+}
+
+.l4c-header svg,
+.l4c-theme-toggle {
+  flex: none;
+}
+
+@media (max-width: 420px) {
   .l4c-header nav {
     gap: 4px;
+  }
+
+  .l4c-header .l4c-button[data-size] {
+    padding-inline: 10px;
+  }
+}
+
+@media (max-width: 350px) {
+  .l4c-header .l4c-brand img {
+    display: none;
   }
 }
 
@@ -40,8 +69,36 @@
 
   .l4c-refresh .relative-age,
   .l4c-plot,
-  .l4c-header button,
+  .l4c-header nav > button,
+  .l4c-theme-toggle,
   .l4c-scrub input {
     display: none;
+  }
+}
+
+@media (scripting: none) and (max-width: 880px) {
+  .l4c-header nav {
+    flex-wrap: wrap;
+    padding: 12px 0;
+  }
+
+  .l4c-header nav > div {
+    position: static;
+    order: 3;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .l4c-header nav > div a {
+    padding: 10px min(1.4vw, 12px);
+    font-size: clamp(12px, 4vw, 14px);
+  }
+
+  .l4c-header .l4c-brand img {
+    display: block;
   }
 }

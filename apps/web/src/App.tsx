@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
-import { SiteHeader, SiteFooter, ThemeToggle, type ColorTheme } from '@left4craft/ui';
+import { ButtonLink, SiteHeader, SiteFooter, ThemeToggle, type ColorTheme } from '@left4craft/ui';
+import { ArrowRight } from 'lucide-react';
 import { Dashboard } from './lib/Dashboard';
 import { demo, type InitialData, type Service } from './lib/data';
 
-const links = [
-  { label: 'Website', href: 'https://www.left4craft.org/' },
-  { label: 'Wiki', href: 'https://wiki.left4craft.org/' },
+const portal = 'https://www.left4craft.org';
+const wiki = 'https://wiki.left4craft.org/';
+const navigation = [
+  { label: 'Game modes', href: portal + '/#survival' },
+  { label: 'Vote', href: portal + '/vote' },
+  { label: 'Shop', href: portal + '/shop' },
+  { label: 'Wiki', href: wiki },
+  { label: 'Discord', href: 'https://l4c.link/discord' },
+];
+const resources = [
+  { label: 'Website', href: portal + '/' },
+  { label: 'Wiki', href: wiki },
+  { label: 'Status', href: '/' },
 ];
 
 export function App({ selected, initial }: { selected?: Service; initial?: InitialData }) {
@@ -25,17 +36,29 @@ export function App({ selected, initial }: { selected?: Service; initial?: Initi
   }
   return (
     <>
+      <a className="absolute top-[-100px] left-3 z-10 bg-panel px-4 py-2 focus:top-3" href="#main">
+        Skip to content
+      </a>
       <SiteHeader
+        href={portal + '/'}
         brand={
           <>
-            <img src="/logo.png" alt="" />
-            Left4Craft <span className="text-ember">Status</span>
+            <img src="/logo.png" width="39" height="39" draggable={false} alt="" />
+            Left4Craft
           </>
         }
-        links={links}
-        actions={<ThemeToggle theme={theme} onChange={changeTheme} />}
+        links={navigation}
+        actions={
+          <ButtonLink href={portal + '/join'} variant="primary" size="small">
+            Play now
+            <ArrowRight size={17} strokeWidth={2.5} aria-hidden />
+          </ButtonLink>
+        }
       />
-      <main className="mx-auto flex min-h-[70vh] w-[92%] max-w-[1160px] flex-col gap-6 pt-5 pb-16 md:pt-9">
+      <main
+        id="main"
+        className="mx-auto flex min-h-[70vh] w-[92%] max-w-[1160px] flex-col gap-6 pt-5 pb-16 md:pt-9"
+      >
         {demo && !initial && (
           <div className="text-center text-sm font-semibold text-muted">
             Local preview · Simulated data
@@ -43,8 +66,11 @@ export function App({ selected, initial }: { selected?: Service; initial?: Initi
         )}
         <Dashboard selected={selected} initial={initial} interactive={interactive} />
       </main>
-      <SiteFooter links={links}>
-        Left4Craft · Uptime excludes maintenance and unknown periods. Days use UTC.
+      <SiteFooter links={resources}>
+        <div className="flex items-center justify-between gap-2">
+          <span>Left4Craft Status · Uptime excludes maintenance and unknown periods. Days use UTC.</span>
+          <ThemeToggle theme={theme} onChange={changeTheme} />
+        </div>
       </SiteFooter>
     </>
   );

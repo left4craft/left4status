@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://status.left4craft.org/sitemap.xml
