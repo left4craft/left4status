@@ -2,7 +2,7 @@ import { isMinecraft } from '../../../../config/services';
 import type { Service } from '../../../../packages/contracts';
 
 export function canonical(service?: Service) {
-  const origin = 'https://status.left4craft.org/';
+  const origin = 'https://status.left4craft.com/';
   return service ? origin + 'services/' + service.id + '/' : origin;
 }
 

@@ -22,7 +22,7 @@ test('a console test respects the alerts switch and posts a fixed test message w
   await expect(send()).rejects.toThrow('disabled');
   expect(lookup).not.toHaveBeenCalled();
   vi.stubEnv('ALERTS', 'true');
-  vi.stubEnv('STATUS_URL', 'https://status.left4craft.org/');
+  vi.stubEnv('STATUS_URL', 'https://status.left4craft.com/');
   await send();
   expect(lookup).toHaveBeenCalledWith('discord');
   expect(request).toHaveBeenCalledOnce();
@@ -36,7 +36,7 @@ test('a console test respects the alerts switch and posts a fixed test message w
     embeds: [
       {
         description: expect.stringContaining('Test notification'),
-        url: 'https://status.left4craft.org/',
+        url: 'https://status.left4craft.com/',
       },
     ],
   });

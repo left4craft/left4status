@@ -10,7 +10,7 @@ Parameters:
     AllowedValues: ['true', 'false']
   StatusUrl:
     Type: String
-    Default: https://status.left4craft.org/
+    Default: https://status.left4craft.com/
 Globals:
   Function:
     PermissionsBoundary: !Ref RuntimeBoundary

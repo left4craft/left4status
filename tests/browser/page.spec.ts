@@ -12,11 +12,11 @@ import {
 // Vite's SPA fallback would otherwise mask missing files in the Amplify ZIP.
 test('the build contains a static entry point for every service', async () => {
   const sitemap = await readFile('apps/web/build/sitemap.xml', 'utf8');
-  expect(sitemap).toContain('<loc>https://status.left4craft.org/</loc>');
+  expect(sitemap).toContain('<loc>https://status.left4craft.com/</loc>');
   for (const service of services) {
     const html = await readFile(`apps/web/build/services/${service.id}/index.html`, 'utf8');
     expect(html).toMatch(/src="\/_app\/[^"]+\.js"/);
-    const url = `https://status.left4craft.org/services/${service.id}/`;
+    const url = `https://status.left4craft.com/services/${service.id}/`;
     expect(html).toContain(`rel="canonical" href="${url}"`);
     expect(sitemap).toContain(`<loc>${url}</loc>`);
     expect(html.match(/name="description"\s+content="([^"]*)"/)?.[1]).toContain(service.name);
@@ -60,7 +60,7 @@ test('shared navigation and image links work on desktop and mobile', async ({ pa
   await expect(nav.locator('div a')).toHaveText(['Game modes', 'Vote', 'Shop', 'Wiki', 'Discord']);
   await expect(nav.getByRole('link', { name: 'Play now' })).toHaveAttribute(
     'href',
-    'https://www.left4craft.org/join',
+    'https://www.left4craft.com/join',
   );
   await expect(nav.locator('img')).toHaveAttribute('draggable', 'false');
   for (const selector of ['.l4c-brand', '.l4c-service > a']) {
@@ -162,7 +162,7 @@ test('web service deep links omit game metrics and unrelated notices', async ({ 
   await page.goto('/services/wiki/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wiki');
   await expect(page.getByRole('slider', { name: /Wiki daily availability/ })).toBeVisible();
-  await expect(page.locator('main a[href="https://wiki.left4craft.org/"]')).toBeVisible();
+  await expect(page.locator('main a[href="https://wiki.left4craft.com/"]')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Metric' })).toHaveCount(0);
   await expect(page.getByText('Survival — Operational')).toHaveCount(0);
   expect(monitor.requests.some((path) => path.startsWith('metrics/'))).toBe(false);

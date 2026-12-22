@@ -1,8 +1,8 @@
 import type { Service } from '../packages/contracts';
 export const freshness = 150000;
-export const minecraft = { host: 'mc.left4craft.org', port: 25565 };
+export const minecraft = { host: 'mc.left4craft.com', port: 25565 };
 export const isMinecraft = (s: Service) => s.type === 'proxy' || s.type === 'paper';
-const homepage = 'https://www.left4craft.org/';
+const homepage = 'https://www.left4craft.com/';
 export const services: Service[] = [
   { id: 'proxy', type: 'proxy', name: 'Velocity' },
   { id: 'hub', type: 'paper', name: 'Hub' },
@@ -20,7 +20,7 @@ export const services: Service[] = [
     id: 'wiki',
     type: 'web',
     name: 'Wiki',
-    url: 'https://wiki.left4craft.org/',
+    url: 'https://wiki.left4craft.com/',
     title: 'Left4Craft Wiki',
   },
   {

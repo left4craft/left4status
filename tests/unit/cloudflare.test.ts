@@ -42,7 +42,7 @@ async function runWorker(analytics: Record<string, unknown>, zones: Partial<Env>
   const ingest = receiver(read, store, emit);
   const request = vi.fn<typeof fetch>(async (url, init) => {
     if (url === 'https://left4craft-wiki.pages.dev/') return html('Left4Craft Wiki');
-    if (url === 'https://l4c.link/') return Response.redirect('https://www.left4craft.org/');
+    if (url === 'https://l4c.link/') return Response.redirect('https://www.left4craft.com/');
     if (url === 'https://left4craft.download/') return html('Left4Craft Downloads');
     if (url === 'https://api.cloudflare.com/client/v4/graphql') {
       const { filter } = JSON.parse(String(init?.body)).variables;
@@ -58,7 +58,7 @@ async function runWorker(analytics: Record<string, unknown>, zones: Partial<Env>
   });
   vi.stubGlobal('fetch', request);
   await worker.scheduled({ scheduledTime: timestamp }, env);
-  expect(env.WEBSITE.fetch).toHaveBeenCalledWith('https://www.left4craft.org/', expect.anything());
+  expect(env.WEBSITE.fetch).toHaveBeenCalledWith('https://www.left4craft.com/', expect.anything());
   expect(request).toHaveBeenCalledWith('https://left4craft-wiki.pages.dev/', expect.anything());
   expect(read).toHaveBeenCalledWith('cloudflare');
   expect(emit).not.toHaveBeenCalled();
@@ -68,16 +68,16 @@ async function runWorker(analytics: Record<string, unknown>, zones: Partial<Env>
 
 test('scheduled checks reach the signed receiver with only per-host aggregate results', async () => {
   const { store, request } = await runWorker({
-    'www.left4craft.org': [row(200, 9), row(304, 4), row(403, 95), row(500, 3)],
-    'wiki.left4craft.org': [row(429, 1), row(503, 2)],
+    'www.left4craft.com': [row(200, 9), row(304, 4), row(403, 95), row(500, 3)],
+    'wiki.left4craft.com': [row(429, 1), row(503, 2)],
   });
   const queries = request.mock.calls
     .filter(([url]) => String(url).includes('/graphql'))
     .map(([, init]) => JSON.parse(String(init?.body)).variables);
   expect(queries).toHaveLength(2);
   expect(queries.map((q) => q.filter.clientRequestHTTPHost).sort()).toEqual([
-    'wiki.left4craft.org',
-    'www.left4craft.org',
+    'wiki.left4craft.com',
+    'www.left4craft.com',
   ]);
   for (const { zone, filter } of queries) {
     expect(zone).toBe('fake-zone');
@@ -103,8 +103,8 @@ test('an analytics error does not erase either hosting check', async () => {
 test('each additional zone uses its own analytics and a failure only affects that site', async () => {
   const { store, request } = await runWorker(
     {
-      'www.left4craft.org': [],
-      'wiki.left4craft.org': [],
+      'www.left4craft.com': [],
+      'wiki.left4craft.com': [],
       'l4c.link': [row(302, 12), row(404, 7), row(502, 1)],
     },
     { LINKS_ZONE_ID: 'links-zone', DOWNLOADS_ZONE_ID: 'downloads-zone' },
@@ -112,7 +112,7 @@ test('each additional zone uses its own analytics and a failure only affects tha
   for (const [url, init] of request.mock.calls) {
     if (!String(url).includes('/graphql')) continue;
     const { zone, filter } = JSON.parse(String(init?.body)).variables;
-    if (filter.clientRequestHTTPHost.endsWith('.org')) continue;
+    if (filter.clientRequestHTTPHost.endsWith('left4craft.com')) continue;
     expect(zone).toBe(filter.clientRequestHTTPHost === 'l4c.link' ? 'links-zone' : 'downloads-zone');
     expect(filter).not.toHaveProperty('clientRequestPath');
   }

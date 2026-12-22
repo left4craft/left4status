@@ -4,8 +4,8 @@ import { ArrowRight } from 'lucide-react';
 import { Dashboard } from './lib/Dashboard';
 import { demo, type InitialData, type Service } from './lib/data';
 
-const portal = 'https://www.left4craft.org';
-const wiki = 'https://wiki.left4craft.org/';
+const portal = 'https://www.left4craft.com';
+const wiki = 'https://wiki.left4craft.com/';
 const navigation = [
   { label: 'Game modes', href: portal + '/#survival' },
   { label: 'Vote', href: portal + '/vote' },

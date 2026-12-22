@@ -36,8 +36,8 @@ test('checks each canonical home page and handles a split title without waiting 
   expect(cancel).toHaveBeenCalledOnce();
   expect(await website(wiki, request)).toBe('up');
   expect(request.mock.calls.map(([url]) => url)).toEqual([
-    'https://www.left4craft.org/',
-    'https://wiki.left4craft.org/',
+    'https://www.left4craft.com/',
+    'https://wiki.left4craft.com/',
   ]);
   expect(request.mock.calls[0][1]?.redirect).toBe('manual');
   expect(console.warn).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ test.each([403, 429, 200])('blocked probe (%i) is inconclusive and never retried
 });
 
 test('short links must redirect to the homepage without following the redirect', async () => {
-  request.mockResolvedValueOnce(Response.redirect('https://www.left4craft.org/', 302));
+  request.mockResolvedValueOnce(Response.redirect('https://www.left4craft.com/', 302));
   expect(await website(links, request)).toBe('up');
   expect(request).toHaveBeenCalledOnce();
   expect(request).toHaveBeenCalledWith(
