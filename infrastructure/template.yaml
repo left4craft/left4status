@@ -150,8 +150,21 @@ Resources:
             FilterCriteria:
               Filters:
                 - Pattern: '{"eventName":["INSERT"],"dynamodb":{"Keys":{"pk":{"S":["events"]}}}}'
-        # Separate from public updates, so a problem delivering one never holds up the other.
-        Private:
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: dynamodb:UpdateItem
+              Resource: !GetAtt Incidents.Arn
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/discord'
+  # Separate from public updates, so a problem delivering one never holds up the other.
+  PrivateNotify:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: dist/notify/
+      Events:
+        Changes:
           Type: DynamoDB
           Properties:
             Stream: !GetAtt Incidents.StreamArn
@@ -168,9 +181,7 @@ Resources:
               Resource: !GetAtt Incidents.Arn
             - Effect: Allow
               Action: ssm:GetParameter
-              Resource:
-                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/discord'
-                - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/jobs'
+              Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${AWS::StackName}/jobs'
   IngestLogs:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -190,6 +201,11 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '/aws/lambda/${Notify}'
+      RetentionInDays: 30
+  PrivateNotifyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${PrivateNotify}'
       RetentionInDays: 30
   ServerLogs:
     Type: AWS::Logs::LogGroup
