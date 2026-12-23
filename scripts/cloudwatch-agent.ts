@@ -25,8 +25,16 @@ export function agentConfig(mappings: string[], root = '/var/lib/pterodactyl/vol
       encoding: 'utf-8',
     };
   });
+  // left4backup logs to the systemd journal. Requires agent 1.300070.0 or newer.
+  const backups = [...ids].map((id) => ({
+    units: [`left4backup@${id}.service`],
+    log_group_name: '/left4status-v3/servers',
+    log_stream_name: `backup-${id}`,
+  }));
   return {
     agent: { region: 'ca-central-1' },
-    logs: { logs_collected: { files: { collect_list: files } } },
+    logs: {
+      logs_collected: { files: { collect_list: files }, journald: { collect_list: backups } },
+    },
   };
 }

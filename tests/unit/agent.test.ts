@@ -3,7 +3,7 @@ import { agentConfig } from '../../scripts/cloudwatch-agent';
 import { readFileSync } from 'node:fs';
 import { services } from '../../config/services';
 
-test('collect only the mapped game log files, without filtering their contents', () => {
+test('collect only the mapped game and backup logs, without filtering their contents', () => {
   const uuid = '12345678-1234-1234-1234-123456789abc';
   const config = agentConfig(['hub=' + uuid], '/data');
   expect(config.agent.region).toBe('ca-central-1');
@@ -13,6 +13,13 @@ test('collect only the mapped game log files, without filtering their contents',
       log_group_name: '/left4status-v3/servers',
       log_stream_name: 'hub',
       encoding: 'utf-8',
+    },
+  ]);
+  expect(config.logs.logs_collected.journald.collect_list).toEqual([
+    {
+      units: ['left4backup@hub.service'],
+      log_group_name: '/left4status-v3/servers',
+      log_stream_name: 'backup-hub',
     },
   ]);
   for (const bad of [
