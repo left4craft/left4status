@@ -14,6 +14,21 @@ The new stack starts with empty history. Discord webhook alerts default to off. 
 
 The bot signs only `version: 1`, `server: "left4bot"`, `timestamp` and `state` on the shared heartbeat endpoint. It reports Discord readiness independently of the Minecraft status shown in its presence. Before the first signed sample its state is unknown. After that, two consecutive evaluations with an expired heartbeat, a Discord disconnect (`stalled`) or a shutdown (`stopped`) confirm an outage. Recovery requires two evaluations with distinct fresh `ready` heartbeats. Loss of connectivity to ingestion can also cause a bot outage indication.
 
+## Private job checks
+
+Scheduled jobs can report to Left4Status and alert a private Discord channel. Nothing about them appears on the website or in the read API. The feature is off until the SecureString `/left4status-v3/jobs` exists.
+
+```json
+{
+  "webhook": "https://discord.com/api/webhooks/...",
+  "jobs": {
+    "example": { "name": "Example job", "token": "64 lowercase hex characters", "hours": 12 }
+  }
+}
+```
+
+Each job sends an empty POST to the `JobEndpoint` stack output followed by its token, and adds `/fail` if it failed. The monitor checks every minute. It mentions everyone when a job fails or has not succeeded within its `hours`, and posts without a mention when the job recovers. The public alerts switch does not affect these messages. Allow five minutes for parameter changes to take effect.
+
 ## Develop locally
 
 Use Node 24, pnpm 10.33.2 and Java 25. The Gradle wrapper is included. Run these commands from the repository root.

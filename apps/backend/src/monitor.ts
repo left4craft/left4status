@@ -13,10 +13,16 @@ import { aggregate, changes, evaluate, publicStatus, type Evaluation } from '../
 import { minecraft } from '../../../config/services';
 import { get, query, table, metrics, incidents, key, db, logger } from './db';
 import { ping } from './ping';
+import { checkJobs } from './jobs';
 
 type Daily = Record<string, Day>;
 export async function handler() {
   const started = Date.now();
+  // Neither check may stop the other. Report the first failure once both have finished.
+  const results = await Promise.allSettled([checkServices(started), checkJobs(started)]);
+  for (const r of results) if (r.status === 'rejected') throw r.reason;
+}
+async function checkServices(started: number) {
   const minute = Math.floor(started / 60000);
   const at = minute * 60000;
   const today = date(at);

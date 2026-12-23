@@ -1,6 +1,7 @@
 import { test, expect, vi } from 'vitest';
 import { CreateTableCommand } from '@aws-sdk/client-dynamodb';
-import { GetCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { SSMClient } from '@aws-sdk/client-ssm';
 import { createHmac } from 'node:crypto';
 
 vi.mock('../src/ping', () => ({ ping: async () => true }));
@@ -35,6 +36,15 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
   const { receiver } = await import('../src/ingest');
   const { handler } = await import('../src/monitor');
   const { app } = await import('../src/api');
+  const token = 'c'.repeat(64);
+  const jobs = JSON.stringify({
+    webhook: 'https://example.invalid/private',
+    jobs: { report: { name: 'Example job', token, hours: 10 } },
+  });
+  // Checks are optional, so the monitor first runs without the parameter.
+  const parameter = vi
+    .spyOn(SSMClient.prototype, 'send')
+    .mockRejectedValue(Object.assign(new Error(), { name: 'ParameterNotFound' }));
   let time = Math.floor(Date.now() / 300000) * 300000;
   vi.spyOn(Date, 'now').mockImplementation(() => time);
   const ingest = receiver(async () => 'local-test');
@@ -123,6 +133,39 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
       (await db.send(new GetCommand({ TableName: table, Key: { pk: 'public', sk: 'current' } }))).Item
         ?.value.services[0],
     ).not.toHaveProperty('buffer');
+    parameter.mockResolvedValue({ Parameter: { Value: jobs } } as never);
+    const stored = async (pk: string) =>
+      (
+        await db.send(
+          new QueryCommand({
+            TableName: incidents,
+            KeyConditionExpression: 'pk = :pk',
+            ExpressionAttributeValues: { ':pk': pk },
+          }),
+        )
+      ).Items!;
+    const publicBefore = [await read('status'), await read('incidents')];
+    const jobIngest = receiver(async () => jobs);
+    const reportJob = (path: string) => jobIngest.request('/v1/jobs/' + path, { method: 'POST' });
+    const { checkJobs } = await import('../src/jobs');
+    expect((await reportJob(token)).status).toBe(204);
+    await checkJobs(time);
+    expect(await stored('private')).toEqual([]);
+    time += 60000;
+    expect((await reportJob(token + '/fail')).status).toBe(204);
+    // Overlapping runs announce a change once.
+    const runs = await Promise.allSettled([checkJobs(time), checkJobs(time + 1)]);
+    expect(runs.some((r) => r.status === 'fulfilled')).toBe(true);
+    await checkJobs(time + 2);
+    expect(await stored('private')).toMatchObject([{ alert: true }]);
+    time += 60000;
+    await reportJob(token);
+    await checkJobs(time);
+    const alerts = await stored('private');
+    expect(alerts.map((a) => a.alert)).toEqual([true, false]);
+    expect([await read('status'), await read('incidents')]).toEqual(publicBefore);
+    expect(JSON.stringify(publicBefore)).not.toContain('report');
+
     const { deliver } = await import('../src/notify');
     const fakeDiscord = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fakeDiscord);
@@ -151,6 +194,56 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
     const payload = JSON.parse(String(fakeDiscord.mock.calls[0][1]?.body));
     expect(payload.content).toBe('<@&701904205144653886>');
     expect(payload.allowed_mentions).toEqual({ parse: [], roles: ['701904205144653886'] });
+
+    // Private alerts go only to their own webhook, whatever the public switch says.
+    vi.stubEnv('ALERTS', 'false');
+    fakeDiscord.mockClear();
+    const sendPrivate = deliver(async (name) => {
+      expect(name).toBe('jobs');
+      return jobs;
+    });
+    for (const { sk, message, alert } of [...alerts, alerts[0]])
+      await sendPrivate(
+        {
+          Records: [
+            {
+              eventName: 'INSERT',
+              dynamodb: {
+                NewImage: {
+                  pk: { S: 'private' },
+                  sk: { S: sk },
+                  message: { S: message },
+                  alert: { BOOL: alert },
+                },
+              },
+            },
+          ],
+        },
+        {} as import('aws-lambda').Context,
+        () => {},
+      );
+    const calls = fakeDiscord.mock.calls.map(([url, init]) => ({
+      url: String(url),
+      ...JSON.parse(String(init?.body)),
+    }));
+    expect(calls).toEqual([
+      {
+        url: 'https://example.invalid/private?wait=true',
+        content: '@everyone\n🚨 **Example job** failed. Check its logs.',
+        allowed_mentions: { parse: ['everyone'] },
+      },
+      {
+        url: 'https://example.invalid/private?wait=true',
+        content: '✅ **Example job** recovered.',
+        allowed_mentions: { parse: [] },
+      },
+    ]);
+
+    // A broken private configuration is reported, but never stops the public evaluation.
+    time += 600000; // Past the parameter cache
+    parameter.mockResolvedValue({ Parameter: { Value: '{"webhook":"private"}' } } as never);
+    await expect(handler()).rejects.toThrow(/^Invalid jobs parameter$/);
+    expect((await read('status')).at).toBe(time);
   } finally {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();

@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { handle } from 'hono/aws-lambda';
 import { heartbeat, webReport, type Beat, type WebReport } from '../../../packages/contracts';
 import { emitHeartbeat } from './telemetry';
+import { findJob, parseJobs, type Mark } from './jobs';
 import { table, db, secret, key, logger } from './db';
 
 export function verify(body: string, signature: string, token: string) {
@@ -25,7 +26,15 @@ async function save(beat: Beat | WebReport, now: number) {
     }),
   );
 }
-export function receiver(read = secret, store = save, emit = emitHeartbeat) {
+async function saveMark(mark: Mark) {
+  await db.send(
+    new PutCommand({
+      TableName: table,
+      Item: { ...key('job', mark.id + '#' + mark.result), value: mark },
+    }),
+  );
+}
+export function receiver(read = secret, store = save, emit = emitHeartbeat, storeMark = saveMark) {
   const app = new Hono();
   app.on('POST', ['/v1/heartbeat', '/v1/web'], async (c) => {
     const body = await c.req.text();
@@ -53,6 +62,15 @@ export function receiver(read = secret, store = save, emit = emitHeartbeat) {
       throw err;
     }
     if ('server' in beat) emit(beat, now);
+    return c.body(null, 204);
+  });
+  // POST only, so link previews and crawlers cannot report a result.
+  app.post('/v1/jobs/:token/:result?', async (c) => {
+    const { token, result } = c.req.param();
+    if (!/^[0-9a-f]{64}$/.test(token) || (result && result !== 'fail')) return c.body(null, 404);
+    const id = findJob(parseJobs(await read('jobs')).jobs, token);
+    if (!id) return c.body(null, 404);
+    await storeMark({ id, result: result ? 'failed' : 'succeeded', at: Date.now() });
     return c.body(null, 204);
   });
   app.onError((e, c) => {

@@ -1,7 +1,7 @@
 import { isAbsolute, join } from 'node:path';
 import { isMinecraft, services } from '../config/services';
 
-export function agentConfig(mappings: string[], root = '/var/lib/pterodactyl/volumes') {
+export function agentConfig(mappings: string[], root = '/var/lib/pterodactyl/volumes', journal = '') {
   if (!mappings.length || !isAbsolute(root) || /[*?{}[\]]/.test(root))
     throw new Error('Specify a literal absolute volume root and at least one server=uuid');
   const ids = new Set<string>();
@@ -25,16 +25,23 @@ export function agentConfig(mappings: string[], root = '/var/lib/pterodactyl/vol
       encoding: 'utf-8',
     };
   });
-  // left4backup logs to the systemd journal. Requires agent 1.300070.0 or newer.
-  const backups = [...ids].map((id) => ({
-    units: [`left4backup@${id}.service`],
+  // Optionally collect a systemd unit per server, given as UNIT=STREAM with {id} in both.
+  // Requires agent 1.300070.0 or newer.
+  const [unit, stream, more] = journal.split('=');
+  if (journal && (more !== undefined || !unit.includes('{id}') || !stream?.includes('{id}')))
+    throw new Error('Specify journal units as UNIT=STREAM, with {id} in both');
+  const units = [...ids].map((id) => ({
+    units: [unit.replace('{id}', id)],
     log_group_name: '/left4status-v3/servers',
-    log_stream_name: `backup-${id}`,
+    log_stream_name: stream?.replace('{id}', id),
   }));
   return {
     agent: { region: 'ca-central-1' },
     logs: {
-      logs_collected: { files: { collect_list: files }, journald: { collect_list: backups } },
+      logs_collected: {
+        files: { collect_list: files },
+        ...(journal && { journald: { collect_list: units } }),
+      },
     },
   };
 }

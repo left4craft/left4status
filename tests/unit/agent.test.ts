@@ -3,7 +3,7 @@ import { agentConfig } from '../../scripts/cloudwatch-agent';
 import { readFileSync } from 'node:fs';
 import { services } from '../../config/services';
 
-test('collect only the mapped game and backup logs, without filtering their contents', () => {
+test('collect only the mapped logs, without filtering their contents', () => {
   const uuid = '12345678-1234-1234-1234-123456789abc';
   const config = agentConfig(['hub=' + uuid], '/data');
   expect(config.agent.region).toBe('ca-central-1');
@@ -15,13 +15,22 @@ test('collect only the mapped game and backup logs, without filtering their cont
       encoding: 'utf-8',
     },
   ]);
-  expect(config.logs.logs_collected.journald.collect_list).toEqual([
-    {
-      units: ['left4backup@hub.service'],
-      log_group_name: '/left4status-v3/servers',
-      log_stream_name: 'backup-hub',
+  expect(config.logs.logs_collected).not.toHaveProperty('journald');
+  const units = agentConfig(['hub=' + uuid], '/data', 'example@{id}.service=example-{id}');
+  expect(units.logs.logs_collected).toMatchObject({
+    files: config.logs.logs_collected.files,
+    journald: {
+      collect_list: [
+        {
+          units: ['example@hub.service'],
+          log_group_name: '/left4status-v3/servers',
+          log_stream_name: 'example-hub',
+        },
+      ],
     },
-  ]);
+  });
+  for (const bad of ['example', 'example.service=example-{id}', '{id}=example', '{id}={id}={id}'])
+    expect(() => agentConfig(['hub=' + uuid], '/data', bad)).toThrow();
   for (const bad of [
     [],
     ['hub=*'],
