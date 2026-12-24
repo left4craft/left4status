@@ -27,7 +27,8 @@ export function statusReply(data: Buffer) {
   const size = read(data, frame.offset + 1);
   if (!size || size.n <= 0 || size.offset + size.n !== frame.offset + frame.n) return false;
   const json = JSON.parse(data.toString('utf8', size.offset, size.offset + size.n));
-  return typeof json?.version?.name === 'string' && json.description != null;
+  // HAProxy answers with "restarting" in place of a Velocity that is down.
+  return typeof json?.version?.name === 'string' && json.description != null && !json.restarting;
 }
 export function ping(host: string, port: number) {
   return new Promise<boolean>((resolve) => {
