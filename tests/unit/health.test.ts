@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { evaluate, aggregate, changes, type Evaluation } from '../../packages/health';
+import {
+  evaluate,
+  aggregate,
+  changes,
+  stillDown,
+  updating,
+  type Evaluation,
+} from '../../packages/health';
 import { uptime, type Reading } from '../../packages/contracts';
 const at = 1700000000000;
 const reading: Reading = {
@@ -178,4 +185,21 @@ test('a skipped minute resets the web failure streak', () => {
   const second = evaluate({ ...check(at + 120000), previous: first });
   expect(second.services.find((s) => s.id === 'wiki')?.failures).toBe(1);
   expect(changes(first, second)).toEqual([]);
+});
+test('a game server that stays down is reported once, after 45 minutes', () => {
+  const minutes = (n: number, state: 'offline' | 'online' = 'offline', id = 'hub') =>
+    ({ at: at + n * 60000, services: [{ id, state, since: at }] }) as unknown as Evaluation;
+  expect(stillDown(minutes(43), minutes(44))).toHaveLength(0);
+  expect(stillDown(minutes(44), minutes(45))).toHaveLength(1);
+  expect(stillDown(minutes(45), minutes(46))).toHaveLength(0);
+  expect(stillDown(minutes(40), minutes(50))).toHaveLength(1);
+  expect(stillDown(minutes(44, 'offline', 'left4bot'), minutes(45, 'offline', 'left4bot'))).toHaveLength(
+    1,
+  );
+  expect(stillDown(minutes(44, 'online'), minutes(45, 'online'))).toHaveLength(0);
+  expect(stillDown(minutes(44, 'offline', 'wiki'), minutes(45, 'offline', 'wiki'))).toHaveLength(0);
+});
+test('daily updates run from 19:30 to 21:30 UTC', () => {
+  const time = (clock: string) => updating(Date.parse(`2026-12-24T${clock}:00Z`));
+  expect(['19:29', '19:30', '21:29', '21:30'].map(time)).toEqual([false, true, true, false]);
 });

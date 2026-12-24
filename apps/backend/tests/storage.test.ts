@@ -45,7 +45,8 @@ test('signed heartbeat -> transactions -> history, metrics and incident read API
   const parameter = vi
     .spyOn(SSMClient.prototype, 'send')
     .mockRejectedValue(Object.assign(new Error(), { name: 'ParameterNotFound' }));
-  let time = Math.floor(Date.now() / 300000) * 300000;
+  // Noon, because outages during the daily update window are counted differently.
+  let time = Date.parse(new Date().toISOString().slice(0, 10) + 'T12:00:00Z');
   vi.spyOn(Date, 'now').mockImplementation(() => time);
   const ingest = receiver(async () => 'local-test');
   async function heartbeat(state: string, server = 'hub') {

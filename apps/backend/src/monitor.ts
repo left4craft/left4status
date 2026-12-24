@@ -9,7 +9,15 @@ import {
   type Day,
   type Snapshot,
 } from '../../../packages/contracts';
-import { aggregate, changes, evaluate, publicStatus, type Evaluation } from '../../../packages/health';
+import {
+  aggregate,
+  changes,
+  evaluate,
+  publicStatus,
+  stillDown,
+  updating,
+  type Evaluation,
+} from '../../../packages/health';
 import { minecraft } from '../../../config/services';
 import { get, query, table, metrics, incidents, key, db, logger } from './db';
 import { ping } from './ping';
@@ -51,9 +59,12 @@ async function checkServices(started: number) {
   const summary: Snapshot = { at: now, services: current.services.map(publicStatus) };
   const updates: TransactWriteCommandInput['TransactItems'] = [];
   const counts = daily ?? {};
+  // Daily updates restart these. That is not an outage, and a server that stays down is caught below.
+  const restarting = (id: string) => updating(at) && services.find((s) => s.id === id)!.type !== 'web';
   for (const s of current.services) {
     const d = (counts[s.id] ??= { date: today, counts: {} });
-    d.counts[s.state] = (d.counts[s.state] ?? 0) + 1;
+    const counted = restarting(s.id) && s.state === 'offline' ? 'maintenance' : s.state;
+    d.counts[counted] = (d.counts[counted] ?? 0) + 1;
     if (minute % 5 === 4 && s.buffer.length) {
       // Keep each chunk small, even with 90 days of samples.
       const hour = new Date(at).toISOString().slice(0, 13);
@@ -103,10 +114,26 @@ async function checkServices(started: number) {
     updates.push({
       Put: {
         TableName: incidents,
-        Item: { ...key('events', String(at)), value: event, message: event.title },
+        Item: {
+          ...key('events', String(at)),
+          value: event,
+          ...(!changed.every((s) => restarting(s.id)) && { message: event.title }),
+        },
       },
     });
   }
+  const down = stillDown(previous, current).map((s) => services.find((d) => d.id === s.id)!.name);
+  if (down.length)
+    updates.push({
+      Put: {
+        TableName: incidents,
+        Item: {
+          ...key('private', `down-${at}`),
+          message: `🚨 **${down.join(', ')}** down for 45 minutes.`,
+          alert: true,
+        },
+      },
+    });
   await db.send(new TransactWriteCommand({ TransactItems: updates }));
   for (const service of changed) {
     logger.info('Service state changed', {
