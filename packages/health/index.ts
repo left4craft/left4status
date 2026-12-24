@@ -132,10 +132,10 @@ export function evaluate({ at, beats, checks, web, previous, notices }: Input): 
     }),
   };
 }
-/** The game servers restart for updates every day from 19:30 UTC, one at a time. */
+/** The game servers restart for updates every day at 6:30am Pacific: 13:30 UTC in summer, 14:30 in winter. */
 export const updating = (at: number) => {
   const minute = Math.floor(at / 60000) % 1440;
-  return minute >= 1170 && minute < 1290;
+  return minute >= 810 && minute < 990;
 };
 /** Game servers and the bot, once down for 45 minutes, whatever the reason. Each outage counts once. */
 export const stillDown = (previous: Evaluation | undefined, current: Evaluation) =>

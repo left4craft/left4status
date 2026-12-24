@@ -199,7 +199,7 @@ test('a game server that stays down is reported once, after 45 minutes', () => {
   expect(stillDown(minutes(44, 'online'), minutes(45, 'online'))).toHaveLength(0);
   expect(stillDown(minutes(44, 'offline', 'wiki'), minutes(45, 'offline', 'wiki'))).toHaveLength(0);
 });
-test('daily updates run from 19:30 to 21:30 UTC', () => {
+test('daily updates run from 13:30 to 16:30 UTC', () => {
   const time = (clock: string) => updating(Date.parse(`2026-12-24T${clock}:00Z`));
-  expect(['19:29', '19:30', '21:29', '21:30'].map(time)).toEqual([false, true, true, false]);
+  expect(['13:29', '13:30', '16:29', '16:30'].map(time)).toEqual([false, true, true, false]);
 });
