@@ -59,7 +59,7 @@ importers:
     dependencies:
       '@left4craft/ui':
         specifier: github:left4craft/design#main
-        version: https://codeload.github.com/left4craft/design/tar.gz/d82cdd5287fe55279de4f6ec25e1bc03ec84fd063da87827a7dff75a320f817c(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/left4craft/design/tar.gz/367e09d78c75b8d859570594a09024e8865a6f0d2235271e160035206188d673(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^0.564.0
         version: 0.564.0(react@19.3.1)
@@ -459,8 +459,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/d82cdd5287fe55279de4f6ec25e1bc03ec84fd063da87827a7dff75a320f817c':
-    resolution: {tarball: https://codeload.github.com/left4craft/design/tar.gz/d82cdd5287fe55279de4f6ec25e1bc03ec84fd063da87827a7dff75a320f817c}
+  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/367e09d78c75b8d859570594a09024e8865a6f0d2235271e160035206188d673':
+    resolution: {tarball: https://codeload.github.com/left4craft/design/tar.gz/367e09d78c75b8d859570594a09024e8865a6f0d2235271e160035206188d673}
     version: 0.1.0
     peerDependencies:
       react: ^19.0.0
@@ -1780,7 +1780,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/d82cdd5287fe55279de4f6ec25e1bc03ec84fd063da87827a7dff75a320f817c(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/367e09d78c75b8d859570594a09024e8865a6f0d2235271e160035206188d673(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@fontsource-variable/plus-jakarta-sans': 5.3.1
       '@fontsource/jersey-10': 5.3.1
