@@ -17,11 +17,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.0",
-    "@types/aws-lambda": "^8.10.165",
+    "@playwright/test": "^1.66.1",
+    "@types/aws-lambda": "^8.10.166",
     "@types/node": "^24.19.5",
     "esbuild": "^0.28.2",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
