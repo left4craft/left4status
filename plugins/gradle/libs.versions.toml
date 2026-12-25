@@ -1,0 +1,16 @@
+# Build plugins and test libraries are ranges within one major version. The lockfiles hold the versions in use:
+# run `./plugins/gradlew -p plugins dependencies --write-locks` after a change here.
+# What the server provides is exact, so that we never compile against something newer than it runs.
+[versions]
+# Only its Minecraft version matters. left4ops changes it when the servers move to a new one.
+paper = "26.3.build.278-stable"
+# left4ops keeps this on the version our proxy runs.
+velocity = "4.4.1"
+
+[libraries]
+paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
+velocity-api = { module = "com.velocitypowered:velocity-api", version.ref = "velocity" }
+gson = { module = "com.google.code.gson:gson", version = "2.13.2" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version = "5.+" }
+# Takes its version from junit-jupiter.
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

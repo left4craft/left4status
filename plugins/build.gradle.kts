@@ -6,14 +6,21 @@ subprojects {
     version = "3.0.0"
     repositories {
         mavenCentral()
-        maven("https://repo.papermc.io/repository/maven-public/")
+        // Only for what Central doesn't have, so that neither can pass off its own copy of the other's libraries.
+        exclusiveContent {
+            forRepository { maven("https://repo.papermc.io/repository/maven-public/") }
+            filter {
+                includeGroupAndSubgroups("io.papermc"); includeGroupAndSubgroups("com.velocitypowered")
+                includeGroup("com.mojang"); includeGroup("net.md-5")
+            }
+        }
     }
     extensions.configure<JavaPluginExtension> {
         toolchain.languageVersion.set(JavaLanguageVersion.of(25))
     }
     dependencies {
-        "testImplementation"("org.junit.jupiter:junit-jupiter:5.13.4")
-        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:1.13.4")
+        "testImplementation"(rootProject.libs.junit.jupiter)
+        "testRuntimeOnly"(rootProject.libs.junit.launcher)
     }
     tasks.withType<Test>().configureEach { useJUnitPlatform() }
     tasks.withType<JavaCompile>().configureEach { options.encoding = "UTF-8" }
@@ -28,17 +35,20 @@ subprojects {
 }
 project(":common") {
     dependencies {
-        "compileOnly"("com.google.code.gson:gson:2.13.2")
-        "testImplementation"("com.google.code.gson:gson:2.13.2")
+        "compileOnly"(rootProject.libs.gson)
+        "testImplementation"(rootProject.libs.gson)
     }
 }
 project(":paper") {
-    dependencies { "compileOnly"("io.papermc.paper:paper-api:26.2.build.112-stable") }
+    dependencies { "compileOnly"(rootProject.libs.paper.api) }
 }
 project(":velocity") {
     dependencies {
-        val api = "com.velocitypowered:velocity-api:4.0.0"
+        val api = rootProject.libs.velocity.api
         "compileOnly"(api)
         "annotationProcessor"(api)
     }
 }
+
+// So that `./gradlew dependencies --write-locks` covers every subproject.
+tasks.named("dependencies") { dependsOn(subprojects.map { "${it.path}:dependencies" }) }
