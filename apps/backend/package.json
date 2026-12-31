@@ -4,9 +4,9 @@
   "type": "module",
   "dependencies": {
     "@aws-lambda-powertools/logger": "^2.39.0",
-    "@aws-sdk/client-dynamodb": "^3.1199.0",
-    "@aws-sdk/client-ssm": "^3.1199.0",
-    "@aws-sdk/lib-dynamodb": "^3.1199.0",
+    "@aws-sdk/client-dynamodb": "^3.1200.0",
+    "@aws-sdk/client-ssm": "^3.1200.0",
+    "@aws-sdk/lib-dynamodb": "^3.1200.0",
     "hono": "^4.13.28"
   }
 }
