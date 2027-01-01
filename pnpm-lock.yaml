@@ -59,7 +59,7 @@ importers:
     dependencies:
       '@left4craft/ui':
         specifier: github:left4craft/design#main
-        version: https://codeload.github.com/left4craft/design/tar.gz/36a3dbca03de81e8a8e7fa45f5ab8d38a1e46c4ade066c268d03dbf2bcc27eaf(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^0.564.0
         version: 0.564.0(react@19.3.1)
@@ -459,8 +459,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/36a3dbca03de81e8a8e7fa45f5ab8d38a1e46c4ade066c268d03dbf2bcc27eaf':
-    resolution: {tarball: https://codeload.github.com/left4craft/design/tar.gz/36a3dbca03de81e8a8e7fa45f5ab8d38a1e46c4ade066c268d03dbf2bcc27eaf}
+  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031':
+    resolution: {tarball: https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031}
     version: 0.1.0
     peerDependencies:
       react: ^19.0.0
@@ -939,8 +939,8 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
-  electron-to-chromium@1.5.517:
-    resolution: {integrity: sha512-xLabu7/GolFWpERFLb/RNIVTAsOEmMfWHcCwFnv0I5yqs9O5FMpMxrmSiceqan+qmqLP9JxM9BLVB0TCzVGAqw==}
+  electron-to-chromium@1.5.518:
+    resolution: {integrity: sha512-cxFDu0L6zmUM+dcVmAk9AbxsRN6rMIoL93bldEG6dgoSWl1SCV/VfZP0eNT49pR0me3F5VsCMak6Ilwd33FlOg==}
 
   enhanced-resolve@5.27.3:
     resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
@@ -1781,7 +1781,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/36a3dbca03de81e8a8e7fa45f5ab8d38a1e46c4ade066c268d03dbf2bcc27eaf(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@fontsource-variable/plus-jakarta-sans': 5.3.1
       '@fontsource/jersey-10': 5.3.1
@@ -2105,7 +2105,7 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.46
       caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.517
+      electron-to-chromium: 1.5.518
       node-releases: 2.0.72
       update-browserslist-db: 1.4.1(browserslist@4.30.0)
 
@@ -2123,7 +2123,7 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  electron-to-chromium@1.5.517: {}
+  electron-to-chromium@1.5.518: {}
 
   enhanced-resolve@5.27.3:
     dependencies:
