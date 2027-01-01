@@ -135,6 +135,17 @@ export function Dashboard({
           }
         />
       </Panel>
+      {selected && (
+        <nav aria-label="Other services" className="flex flex-wrap gap-2">
+          {services
+            .filter((service) => service !== selected)
+            .map((service) => (
+              <ButtonLink key={service.id} size="small" href={`/services/${service.id}/`}>
+                {service.name}
+              </ButtonLink>
+            ))}
+        </nav>
+      )}
     </>
   );
 }

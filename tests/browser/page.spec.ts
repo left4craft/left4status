@@ -19,7 +19,11 @@ test('the build contains a static entry point for every service', async () => {
     const url = `https://status.left4craft.com/services/${service.id}/`;
     expect(html).toContain(`rel="canonical" href="${url}"`);
     expect(sitemap).toContain(`<loc>${url}</loc>`);
-    expect(html.match(/name="description"\s+content="([^"]*)"/)?.[1]).toContain(service.name);
+    const description = html.match(/name="description"\s+content="([^"]*)"/)![1];
+    expect(description).toContain(service.name);
+    expect(description.length).toBeGreaterThanOrEqual(100);
+    expect(description.length).toBeLessThanOrEqual(160);
+    expect(html.match(/property="og:description"\s+content="([^"]*)"/)?.[1]).toBe(description);
   }
 });
 

@@ -40,6 +40,11 @@ test('overview and deep links reuse public data without caching past the freshne
   const html = await response.text();
   expect(html).toContain('All systems operational');
   expect(html).toContain('rel="canonical" href="https://status.left4craft.com/"');
+  expect(html).toContain('property="og:url" content="https://status.left4craft.com/"');
+  const organization = JSON.parse(
+    html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)![1],
+  );
+  expect(organization).toMatchObject({ '@type': 'Organization', name: 'Left4Craft' });
   expect(html).toContain('id="status-data"');
   expect(html).not.toContain('Checking services');
   expect(html).not.toContain('static fallback');
@@ -50,8 +55,13 @@ test('overview and deep links reuse public data without caching past the freshne
   expect(detailHtml).toContain('<title>Wiki · Left4Craft Status</title>');
   expect(detailHtml).toContain('rel="canonical" href="https://status.left4craft.com/services/wiki/"');
   expect(detailHtml).toMatch(/name="description"\s+content="[^"]*Wiki/);
+  expect(detailHtml).toContain('property="og:title" content="Wiki · Left4Craft Status"');
+  expect(detailHtml).toContain(
+    'property="og:url" content="https://status.left4craft.com/services/wiki/"',
+  );
+  expect(detailHtml).toContain('href="/services/partygames/"');
   expect(await (await app.request('/pages/services/wiki/index.html')).text()).not.toContain(
-    'Party Games</',
+    'data-service="partygames"',
   );
   expect((await app.request('/pages/services/invalid')).status).toBe(404);
   expect(get).toHaveBeenCalledOnce();
