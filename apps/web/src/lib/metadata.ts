@@ -10,13 +10,14 @@ export function canonical(service?: Service) {
 export function servicePage(template: string, service: Service) {
   const { name } = service;
   const description = isMinecraft(service)
-    ? `Check the Left4Craft ${name} Minecraft server status, online player count, uptime and recent incidents.`
-    : `Check the status of ${name} on Left4Craft, including uptime, scheduled maintenance and recent incidents.`;
+    ? `Check the live status of the Left4Craft ${name} Minecraft server, including players online, 90-day uptime history and recent incidents.`
+    : `Check the live status of ${name} on Left4Craft, including 90-day uptime history, scheduled maintenance and recent incidents.`;
+  // The page and Open Graph tags repeat the same title, address and description.
   return template
-    .replace('<title>', () => `<title>${name} · `)
-    .replace(`rel="canonical" href="${canonical()}"`, `rel="canonical" href="${canonical(service)}"`)
+    .replace(/<title>|property="og:title"\s+content="/g, (start) => `${start}${name} · `)
+    .replaceAll(`"${canonical()}"`, `"${canonical(service)}"`)
     .replace(
-      /name="description"\s+content="[^"]*"/,
-      () => `name="description" content="${description}"`,
+      /((?:name="|property="og:)description"\s+content=")[^"]*/g,
+      (_, start: string) => start + description,
     );
 }
