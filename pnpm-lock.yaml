@@ -59,7 +59,7 @@ importers:
     dependencies:
       '@left4craft/ui':
         specifier: github:left4craft/design#main
-        version: https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: https://codeload.github.com/left4craft/design/tar.gz/7d2807859365e6c9d6557887cdda7f1706c50a636909733ff9c04d067c3944ae(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
         specifier: ^0.564.0
         version: 0.564.0(react@19.3.1)
@@ -459,8 +459,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031':
-    resolution: {tarball: https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031}
+  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/7d2807859365e6c9d6557887cdda7f1706c50a636909733ff9c04d067c3944ae':
+    resolution: {tarball: https://codeload.github.com/left4craft/design/tar.gz/7d2807859365e6c9d6557887cdda7f1706c50a636909733ff9c04d067c3944ae}
     version: 0.1.0
     peerDependencies:
       react: ^19.0.0
@@ -900,16 +900,16 @@ packages:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
 
-  baseline-browser-mapping@2.11.46:
-    resolution: {integrity: sha512-Jk24mGVzPSBapc3c6BQYCfVl0utM/TSF2m45rv7N751py9N6Xyfu+gDyAXEUxxREstjLmpCgHq4ucYuQaP9BQQ==}
+  baseline-browser-mapping@2.11.47:
+    resolution: {integrity: sha512-DgQO4E9pKdgLSv5X5TutYIdi6tAgKmOPYHSw3QIIrGcJwuLRk6RiPSjiwhX99KLmXpJ8PCwRh4ROJAMedCgIWQ==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
   bowser@2.15.1:
     resolution: {integrity: sha512-ma47ABeUiTsmG4McKDtGCgQSiTCatM97Mlbn13K42N1kPSFE14oN3WFMjtyL4KubhGvQTqYheKl4Qx2bJtMXLQ==}
 
-  browserslist@4.30.0:
-    resolution: {integrity: sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ==}
+  browserslist@4.30.1:
+    resolution: {integrity: sha512-HgwQ8fqZzW2wTpHVOL9I2NB+cCNtwqidQvnFWLsGCCJv/un56bk1Wzh2fHJRsqtPxp7r88VqAW4Ktx7cXbvSKg==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
@@ -942,8 +942,8 @@ packages:
   electron-to-chromium@1.5.518:
     resolution: {integrity: sha512-cxFDu0L6zmUM+dcVmAk9AbxsRN6rMIoL93bldEG6dgoSWl1SCV/VfZP0eNT49pR0me3F5VsCMak6Ilwd33FlOg==}
 
-  enhanced-resolve@5.27.3:
-    resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
+  enhanced-resolve@5.29.0:
+    resolution: {integrity: sha512-KM4F/Lc4VUoMZgUOadihSzih4E8VYBhqACwPFmlPMvzYQ1WVzaqu4otwOQPsV54iA57LRrDpwIOakcWiqT260g==}
     engines: {node: '>=10.13.0'}
 
   es-module-lexer@2.3.2:
@@ -1190,8 +1190,8 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
-  tinybench@6.2.6:
-    resolution: {integrity: sha512-0VTuwLCnhglnPcrN1N4QAE2OIjYP25YJy6/o5YEYG6I9vrJ+z60WX4tLgozOyxo4M5P0XwLO/SnwPfH+mlR/Yg==}
+  tinybench@6.2.7:
+    resolution: {integrity: sha512-CO9+BMBghgpeuvBvpfD6JBr8BTYriqINlXMgiBuAOfRVeId67nXQVgpIbBq/nuT43hxQjq7F92rxWNo3bsZhJw==}
     engines: {node: '>=20.0.0'}
 
   tinyexec@1.6.0:
@@ -1608,7 +1608,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.29.17
       '@babel/helper-validator-option': 7.29.17
-      browserslist: 4.30.0
+      browserslist: 4.30.1
       lru-cache: 5.1.1
       semver: 6.3.2
 
@@ -1781,7 +1781,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/a71f2efe0eb94268d9b563dd54d567e1fb31c558bd6a8a59fc8e4ab84f36c031(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@left4craft/ui@https://codeload.github.com/left4craft/design/tar.gz/7d2807859365e6c9d6557887cdda7f1706c50a636909733ff9c04d067c3944ae(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@fontsource-variable/plus-jakarta-sans': 5.3.1
       '@fontsource/jersey-10': 5.3.1
@@ -1963,7 +1963,7 @@ snapshots:
   '@tailwindcss/node@4.3.5':
     dependencies:
       '@jridgewell/remapping': 2.3.5
-      enhanced-resolve: 5.27.3
+      enhanced-resolve: 5.29.0
       jiti: 2.7.0
       lightningcss: 1.33.0
       magic-string: 1.5.4
@@ -2097,17 +2097,17 @@ snapshots:
 
   assertion-error@2.0.1: {}
 
-  baseline-browser-mapping@2.11.46: {}
+  baseline-browser-mapping@2.11.47: {}
 
   bowser@2.15.1: {}
 
-  browserslist@4.30.0:
+  browserslist@4.30.1:
     dependencies:
-      baseline-browser-mapping: 2.11.46
+      baseline-browser-mapping: 2.11.47
       caniuse-lite: 1.0.30001835
       electron-to-chromium: 1.5.518
       node-releases: 2.0.72
-      update-browserslist-db: 1.4.1(browserslist@4.30.0)
+      update-browserslist-db: 1.4.1(browserslist@4.30.1)
 
   caniuse-lite@1.0.30001835: {}
 
@@ -2125,7 +2125,7 @@ snapshots:
 
   electron-to-chromium@1.5.518: {}
 
-  enhanced-resolve@5.27.3:
+  enhanced-resolve@5.29.0:
     dependencies:
       graceful-fs: 4.2.12
       tapable: 2.3.6
@@ -2361,7 +2361,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  tinybench@6.2.6: {}
+  tinybench@6.2.7: {}
 
   tinyexec@1.6.0: {}
 
@@ -2382,9 +2382,9 @@ snapshots:
 
   undici-types@7.24.6: {}
 
-  update-browserslist-db@1.4.1(browserslist@4.30.0):
+  update-browserslist-db@1.4.1(browserslist@4.30.1):
     dependencies:
-      browserslist: 4.30.0
+      browserslist: 4.30.1
       escalade: 3.2.0
       picocolors: 1.1.1
 
@@ -2431,7 +2431,7 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0
-      tinybench: 6.2.6
+      tinybench: 6.2.7
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
       vite: 8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
